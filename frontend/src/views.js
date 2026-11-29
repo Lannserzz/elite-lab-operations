@@ -56,7 +56,8 @@ export function login(demo,mode='signup') {
   ${mode==='signin'?btn('Lupa kata sandi?','authMode:reset','outline'):''}${!owner?btn('Masuk ke demo','authMode:demo-signin','outline'):''}</section></div>${programCards()}</div></main>${portalFooter(null)}`;
 }
 const section=(title,subtitle,action='')=>`<div class="section-head"><div><h2>${title}</h2><p>${subtitle}</p></div>${action}</div>`;
-const heading=(label,title,subtitle,action='')=>`<div class="page-head"><div><p class="eyebrow"><i></i> ${label}</p><h1>${title}</h1><p>${subtitle}</p></div>${action}</div>`;
+const pageSymbols={'Dashboard':'layout-dashboard','Absensi Anggota':'fingerprint','Jadwal Piket':'calendar-days','Absensi Piket':'clipboard-check','Dokumentasi Foto':'camera','Panel Admin':'shield-check'};
+const heading=(label,title,subtitle,action='')=>`<div class="page-head" data-symbol="${pageSymbols[title]}"><div class="head-glyph" aria-hidden="true">${icon(pageSymbols[title],48)}</div><div class="head-copy"><p class="eyebrow"><i></i> ${label}</p><h1>${title}</h1><p>${subtitle}</p></div>${action}</div>`;
 const more=(label,slug)=>`<a class="ops-link" href="#/${slug}">${label} ${icon('chevron-right',16)}</a>`;
 
 export function home(o,admin) {

@@ -1,0 +1,66 @@
+/* ELITE member portal */
+:root{--pine:#123d38;--deep:#092f2c;--paper:#f1f5f1;--edge:#cddbd2;--ink:#132e29;--amber:#ffab57}
+body,.public-site,.workspace{background:var(--paper);color:var(--ink)}
+.public-nav{max-width:none;padding:14px max(5vw,18px);background:var(--deep);border:0}
+.public-nav .btn{color:#fff;border-color:#68867c;background:transparent}
+.public-body{max-width:1440px;padding:clamp(14px,3vw,46px) clamp(14px,4vw,58px)}
+.public-grid{position:relative;isolation:isolate;background:var(--deep);border-radius:24px;overflow:hidden;grid-template-columns:minmax(0,1fr) minmax(330px,.8fr);align-items:center;padding:clamp(24px,4vw,60px);gap:clamp(20px,4vw,60px)}
+.public-grid .public-hero{position:static;isolation:auto;background:none;border:0;box-shadow:none;padding:0;min-height:0}
+.public-grid::before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,#092722d9,#0a25265c 65%,#0927228c),url('/elite-bersama.webp') center/cover}
+.public-grid .public-hero::before{display:none}
+.public-grid .club-intro{padding:0}
+.public-grid .auth-panel{background:#fbfdf9;border:0;border-radius:14px;padding:clamp(20px,2.6vw,42px)}
+.auth-panel form input{min-height:44px;border-color:var(--edge);background:#fff;border-radius:7px}
+.public-grid .auth-panel h2{font-size:clamp(25px,2.7vw,40px);color:var(--deep)}
+.public-grid .club-intro h1,.content .club-intro h1{font-size:clamp(44px,5.4vw,88px);letter-spacing:-.065em;line-height:.99}
+.field-guide,.week-board{background:white;border:1px solid var(--edge);border-radius:16px;padding:clamp(18px,2.8vw,38px)}
+.week-grid>div:last-child{background:#ffead3;color:#6b380d}
+.club-footer{background:var(--deep)}
+.topbar{background:#fff;border-bottom:1px solid var(--edge)}
+.content{width:100%;margin-inline:auto;padding:clamp(20px,3.2vw,48px);max-width:1500px}
+.content .club-hero.club-media{border-radius:18px;min-height:clamp(300px,32vw,480px);align-items:end}
+.content .club-hero.club-media::before{background:linear-gradient(90deg,#082b26e6,#10282266 72%,transparent)}
+.page-head{--banner:#d7ebe3;display:flex;align-items:center;gap:18px;flex-wrap:wrap;background:var(--banner);border:0;border-radius:16px;padding:clamp(20px,3vw,42px);margin:0 0 22px}
+.page-head[data-symbol="camera"]{--banner:#ffe3c8}
+.page-head[data-symbol="calendar-days"]{--banner:#e5e8cb}
+.page-head[data-symbol="shield-check"]{--banner:#dde4f1}
+.page-head[data-symbol="clipboard-check"]{--banner:#cee6e8}
+.page-head .head-copy{flex:1 1 220px}
+.head-copy h1{font-size:clamp(28px,3.4vw,52px);line-height:1.04;letter-spacing:-.06em;color:var(--deep)}
+.page-head .head-copy p{color:#38554c}
+.head-glyph{display:grid;place-items:center;width:74px;height:74px;border-radius:18px;background:#ffffffa8;color:var(--pine)}
+.head-glyph svg{stroke-width:1.45}
+.panel,.ops-panel,.report,.quick-link,.ops-metric{background:white;border:1px solid var(--edge);border-radius:14px;box-shadow:none}
+.ops-metrics .ops-metric:first-child{background:var(--deep);color:white}
+.ops-metrics .ops-metric:first-child :is(strong,small,.metric-data span){color:#f2f8ec}
+.tabs button[aria-pressed=true],.admin-tabs button[aria-pressed=true]{background:var(--pine);color:white;border-color:var(--pine)}
+.table-wrap th{background:#e6efe8;color:var(--pine);letter-spacing:.02em}
+.table-wrap tr:hover td{background:#f6faf6}
+.roster li{border-color:var(--edge)}
+.report-image img{object-fit:cover}
+.btn.primary{background:var(--amber);color:#312113;border-color:transparent}
+.btn.primary:hover{background:#ffba75}
+@media(min-width:1001px){
+ .layout{display:grid;grid-template-columns:224px minmax(0,1fr);align-items:start}
+ .sidebar{position:sticky;top:0;display:flex;flex-direction:column;align-items:stretch;gap:10px;height:100dvh;overflow-y:auto;padding:32px 16px;background:var(--deep)}
+ .sidebar .brand{display:block;margin:0 0 24px;padding:0 12px}
+ .sidebar .nav-caption{display:block;color:#aac4ba;margin:12px 12px 0;font-size:10px;letter-spacing:.14em}
+ .sidebar nav{display:grid;gap:5px}
+ .sidebar nav a{color:#dcebe3;border:0;border-radius:8px;padding:12px;gap:12px;min-height:44px;font-size:.87rem}
+ .sidebar nav a[aria-current]{color:white;background:#29564d;box-shadow:inset 3px 0 var(--amber)}
+ .topbar{padding-inline:clamp(20px,3.2vw,48px)}
+}
+@media(max-width:1000px){.nav-open .sidebar{background:var(--deep)}}
+@media(max-width:760px){
+ .public-grid{display:block;padding:0;background:#fff;border:1px solid var(--edge);border-radius:16px}
+ .public-grid::before{display:none}
+ .public-grid .public-hero{position:relative;isolation:isolate;padding:24px;background:linear-gradient(90deg,#102f29d9,#0e302a55),url('/elite-bersama.webp') center/cover;border-radius:0}
+ .public-grid .club-intro h1,.content .club-intro h1{font-size:clamp(38px,9vw,56px)}
+ .public-grid .auth-panel{border-radius:0;padding:22px 18px}
+ .content{padding:16px 12px 32px}
+ .page-head{padding:18px;gap:12px}
+ .head-glyph{width:42px;height:42px;border-radius:9px}
+ .head-glyph svg{width:26px;height:26px}
+ .page-head .head-copy{flex-basis:165px}
+ .content .club-hero.club-media{min-height:260px}
+}

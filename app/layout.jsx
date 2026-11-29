@@ -4,6 +4,7 @@ import '@fontsource-variable/jetbrains-mono/wght.css';
 import '../frontend/src/style.css';
 import '../frontend/src/workspace.css';
 import '../frontend/src/club.css';
+import '../frontend/src/portal-design.css';
 const title='ELITE • Robotik SMKN 2 Surabaya';
 const description='Ruang anggota Electronic Innovation Center. Lihat jadwal piket, absensi ekskul Sabtu, dan dokumentasi kegiatan ELITE.';
 const image={url:'/elite-share.png',width:1200,height:630,alt:'ELITE — Electronic Innovation Center, Robotik SMKN 2 Surabaya'};
