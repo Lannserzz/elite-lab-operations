@@ -43,7 +43,14 @@ export function authentication(app,db,cfg) {
 
   const credentials=z.object({username:usernameField,password:z.string().min(1).max(128)});
   app.post('/api/auth/signup',async(req,res)=>{
-    const {username,name,password,class_name,division}=credentials.extend({class_name:z.string().trim().min(1).max(50),division:z.string().trim().min(1).max(80),name:z.string().trim().min(2).max(120),password:z.string().min(8).max(128)}).parse(req.body);
+    let profile=req.body;
+    if(profile?.study_group!==undefined){
+      const group=z.string().trim().min(3).max(50).parse(profile.study_group).replace(/\s+/g," ");
+      const match=/^(?:XII|XI|X|10|11|12)\s+([\p{L}][\p{L} .&/-]*?)(?:\s+\d+)?$/iu.exec(group);
+      if(!match)throw fail(400,"Isi kelas dan jurusan seperti X RPL 1.");
+      profile={...profile,class_name:group,division:match[1].trim()};
+    }
+    const {username,name,password,class_name,division}=credentials.extend({class_name:z.string().trim().min(1).max(50),division:z.string().trim().min(1).max(80),name:z.string().trim().min(2).max(120),password:z.string().min(8).max(128)}).parse(profile);
     if(username===cfg.demoUsername || username===cfg.adminUsername) throw fail(409,'Username sudah digunakan.');
     const recovery=token();
     const hash=await passwordHash(password);

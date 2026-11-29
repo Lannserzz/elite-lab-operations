@@ -227,3 +227,24 @@ td small {white-space:normal}
 @media(max-width:760px){.club-media .club-emblem,.club-media .club-dateline{position:relative}}
 .club-media.film-fallback{background-image:url(/kegiatan-gerak.webp)}
 .film-fallback .club-film{opacity:0}
+
+.public-grid{align-items:stretch}
+.public-grid .auth-panel{padding:clamp(20px,3vw,44px);border-radius:18px;background:#fffdfa;border:1px solid #d9d3c8;box-shadow:none}
+.auth-tabs{border-bottom:1px solid #d9d3c8}
+.auth-panel input:focus-visible{outline:2px solid #aa480b;outline-offset:2px}
+.club-media .club-lede{max-width:44ch;line-height:1.6}
+.field-guide,.week-board{margin-block:clamp(24px,4vw,52px)}
+.guide-grid{border-block:1px solid #cfc9bd;gap:0}
+.guide-grid article{background:transparent;border:0;border-radius:0;box-shadow:none;padding:clamp(16px,2.4vw,30px)}
+.guide-grid article+article{border-inline-start:1px solid #cfc9bd}
+.guide-grid article>svg{color:#b35012}
+.page-head{padding-bottom:18px;border-bottom:1px solid #d8d2c8}
+.ui-enter{animation-duration:175ms}
+@media(hover:hover){.quick-link:hover{transform:translateY(-2px)}}
+@media(max-width:760px){
+ .club-hero.club-media{grid-template-columns:minmax(0,1fr)}
+ .club-hero .club-intro h1{max-width:none}
+ .guide-grid{grid-template-columns:1fr}
+ .guide-grid article+article{border-inline-start:0;border-top:1px solid #d8d2c8}
+}
+@media(prefers-reduced-motion:reduce){.ui-enter{animation:none}}

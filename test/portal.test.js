@@ -141,7 +141,7 @@ test('Alur admin, pelihat, foto, dan sinkronisasi ESP32-C3',async t=>{
   assert.ok(memberLogin.cookie);
   assert.equal((await call('/admin/members/'+memberId,{method:'DELETE',cookie:admin})).status,204);
   assert.equal((await call('/overview',{cookie:memberLogin.cookie})).status,401);
-  const account={class_name:'XI',division:'TEI',username:'undangan.uji',password:'abcdefgh',name:'Anggota Uji'};
+  const account={study_group:'X RPL 1',username:'undangan.uji',password:'abcdefgh',name:'Anggota Uji'};
   const registered=await call('/auth/signup',{method:'POST',body:account});
   assert.equal(registered.status,201);
   assert.equal((await call('/auth/signin',{method:'POST',body:account})).status,403);

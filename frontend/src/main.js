@@ -73,14 +73,8 @@ function startBackgroundVideo(){
 }
 function watchSections(){
   reveals.disconnect();
-  const visible=[];
   const elements=root.querySelectorAll('.club-intro h1,.club-lede,.auth-panel,.guide-grid article,.week-board,.quick-link,.ops-metric,.ops-panel,.page-head,.panel,.report,.empty,.admin-tabs,.section-head');
-  for(const item of elements){
-    const box=item.getBoundingClientRect();
-    if(box.top<innerHeight && box.bottom>0) visible.push(item);
-    else reveals.observe(item);
-  }
-  revealItems(visible);
+  for(const item of elements) reveals.observe(item);
 }
 function updateNavigation(page){
   for(const link of root.querySelectorAll('.sidebar nav a')){

@@ -9,6 +9,7 @@ export const formatDate=(value,full=false)=>new Intl.DateTimeFormat('id-ID',{...
 export const days=['Senin','Selasa','Rabu','Kamis','Jumat'];
 export function memberStudy(member) {
   const major=['Programming','Elektronik','Mekanik'].includes(member.division)?'':member.division;
+  if(major && (' '+member.class_name.toLowerCase()+' ').includes(' '+major.toLowerCase()+' '))return member.class_name;
   return [member.class_name,major].filter(Boolean).join(' · ');
 }
 export const labels={present:'Hadir',absent:'Tidak hadir',unmarked:'Belum tercatat',excused:'Izin',competition:'Lomba / Dispensasi',pending:'Menunggu Cek Admin',approved:'Disetujui',rejected:'Perlu Revisi',admin:'Admin',viewer:'Pelihat'};
