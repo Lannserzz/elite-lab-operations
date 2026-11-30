@@ -222,7 +222,13 @@ test('Pendaftaran langsung aktif tanpa persetujuan, dan status akun ditegakkan d
   assert.equal((await fetch(base+'/overview',{headers:{cookie}})).status,200);
   assert.equal((await fetch(base+'/admin/users',{headers:{cookie}})).status,403);
   assert.equal((await call('/auth/signin',{...account,password:'salah-salah'})).status,401);
-  const admin=(await call('/auth/signin',{username:'admin',password:'local-admin-test'})).headers.getSetCookie()[0].split(';')[0];
+  const adminCookie=(await call('/auth/signin',{username:'admin',password:'local-admin-test'})).headers.getSetCookie()[0].split(';')[0];
+  const roster=await (await fetch(base+'/admin/members',{headers:{cookie:adminCookie}})).json();
+  assert.equal(roster.some(member=>member.username===account.username),false);
+  const approved=await fetch(base+'/admin/users',{method:'POST',headers:{origin:'http://localhost:4173','content-type':'application/json',cookie:adminCookie},body:JSON.stringify({username:account.username,role:'viewer'})});
+  assert.equal(approved.status,201);
+  assert.equal((await (await fetch(base+'/admin/members',{headers:{cookie:adminCookie}})).json()).some(member=>member.username===account.username),true);
+  const admin=adminCookie;
   const users=await (await fetch(base+'/admin/users',{headers:{cookie:admin}})).json();
   const target=users.find(user=>user.username===account.username);
   assert.equal(target.status,'active');
