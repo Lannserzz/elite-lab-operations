@@ -489,9 +489,26 @@ $('.skip').addEventListener('click',event=>{
   main?.scrollIntoView({block:'start'});
 });
 window.addEventListener('hashchange',()=>navigate());
+let fetchingMembers=false;
+function viewingMembers(){
+  return state.session?.user?.role==='admin' && state.page==='admin' && state.tab==='members' && !document.hidden && !dialog.open && !busy;
+}
+async function refreshMembers(){
+  if(!viewingMembers()||fetchingMembers)return;
+  fetchingMembers=true;
+  const version=paintVersion;
+  try{
+    const members=await api('/admin/members');
+    if(version!==paintVersion||!viewingMembers()||JSON.stringify(members)===JSON.stringify(state.items))return;
+    state.items=members;
+    $('#main').innerHTML=adminPanel('members',members,state.session.user);
+  }finally{fetchingMembers=false;}
+}
+document.addEventListener('visibilitychange',()=>refreshMembers().catch(()=>{}));
 setInterval(async()=>{
   if(!state.session?.user||document.hidden||dialog.open||busy) return;
   try {
+    await refreshMembers();
     const overview=await api('/overview');
     state.overview=overview;
     const rate=overview.summary.members?Math.round(overview.summary.present/overview.summary.members*100):0;
