@@ -227,10 +227,8 @@ async function openAction(action,value) {
     const demo=state.session.user.owner_demo;
     showDialog(existing?'Edit anggota':'Tambah anggota',
       field('Nama lengkap','<input name="full_name" required maxlength="120" value="'+h(existing?.full_name)+'">')+
-      field('Username','<input name="username" '+(existing&&!existing.username?'':'required')+' maxlength="40" value="'+h(existing?.username)+'">')+
-      (demo?'':field(existing?'Kata sandi baru (opsional)':'Kata sandi','<input name="password" type="password" minlength="8" maxlength="128" autocomplete="new-password" '+(existing?'':'required')+'>'))+
       field('Kelas','<input name="class_name" required maxlength="50" value="'+h(existing?.class_name)+'">')+
-      field('Jurusan','<input name="division" required maxlength="80" value="'+h(existing?.division)+'">')+slotField(existing),
+      field('Jurusan','<input name="division" required maxlength="80" value="'+h(existing?.division)+'">')+slotField(existing)+'<p class="hint">Anggota ditambahkan admin dan tidak memiliki akun login. Akun hasil pendaftaran dikelola di Daftar akses akun.</p>',
       persist('/admin/members'+(existing?'/'+existing.id:''),existing?'PATCH':'POST',values=>({...Object.fromEntries(Object.entries(values).filter(([,v])=>v!=='')),fingerprint_id:values.fingerprint_id?Number(values.fingerprint_id):null})));
   }
   if(action==='removeMember'&&item)showDialog('Hapus anggota','<p>Hapus '+h(item.full_name)+' dari daftar aktif dan cabut akses masuknya? Riwayat kehadiran tetap tersimpan.</p>',persist('/admin/members/'+item.id,'DELETE',()=>null),'Hapus anggota');
