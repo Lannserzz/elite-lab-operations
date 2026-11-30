@@ -7,7 +7,7 @@ import { createApp } from '../server/gateway.js';
 
 test('Alur admin, pelihat, foto, dan sinkronisasi ESP32S',async t=>{
   t.mock.timers.enable({apis:['Date'],now:new Date('2026-11-28T03:00:00Z')});
-  const instance=await createApp({OWNER_DEMO_USERNAME:'demo',OWNER_DEMO_PASSWORD:'demo-only-pass'},true,{admin:'local-admin-test',viewer:'local-viewer-test'});
+  const instance=await createApp({OWNER_DEMO_USERNAME:'demo',OWNER_DEMO_PASSWORD:'demo-only-pass',SIGNUP_APPROVAL:'required'},true,{admin:'local-admin-test',viewer:'local-viewer-test'});
   const server=instance.app.listen(0,'127.0.0.1');
   await once(server,'listening');
   t.after(async()=>{
@@ -163,12 +163,14 @@ test('Alur admin, pelihat, foto, dan sinkronisasi ESP32S',async t=>{
   assert.equal((await call('/admin/users',{cookie:demoLogin.cookie})).status,403);
   const switchDemo=(role,cookie)=>call('/demo/role/'+role,{method:'POST',cookie});
   assert.equal((await switchDemo('admin',viewer)).status,403);
-  const demoAdmin=(await switchDemo('admin',demoLogin.cookie)).cookie;
+  const demoAdmin=demoLogin.cookie;
+  assert.equal((await switchDemo('admin',demoAdmin)).status,200);
   assert.equal((await call('/session',{cookie:demoAdmin})).result.user.role,'admin');
   const sampleUsers=await call('/admin/users',{cookie:demoAdmin});
   assert.equal(sampleUsers.result[0].username,'anggota');
   assert.equal((await call('/admin/users',{method:'POST',cookie:demoAdmin,body:{}})).status,403);
-  const demoViewer=(await switchDemo('viewer',demoAdmin)).cookie;
+  const demoViewer=demoAdmin;
+  assert.equal((await switchDemo('viewer',demoViewer)).status,200);
   assert.equal((await call('/admin/users',{cookie:demoViewer})).status,403);
   assert.equal((await call('/admin/users/'+invited.result.id+'/recovery',{method:'POST',cookie:viewer})).status,403);
   assert.ok((await call('/admin/users/'+invited.result.id+'/recovery',{method:'POST',cookie:admin})).result.recovery);
@@ -184,15 +186,48 @@ test('Alur admin, pelihat, foto, dan sinkronisasi ESP32S',async t=>{
   assert.ok(audit.result.every(event=>event.actor_username==='admin'));
 });
 
-test('Login privat demo tidak membutuhkan database anggota',async t=>{
-  const instance=await createApp({APP_URL:'http://localhost:3000',OWNER_DEMO_USERNAME:'uji',OWNER_DEMO_PASSWORD:'demo-private-pass'});
+test('Login demo memakai tabel akun yang sama dan tetap terbatas',async t=>{
+  const instance=await createApp({APP_URL:'http://localhost:3000',OWNER_DEMO_USERNAME:'uji',OWNER_DEMO_PASSWORD:'demo-private-pass'},true);
   const server=instance.app.listen(0,'127.0.0.1');
   await once(server,'listening');
   t.after(async()=>{await new Promise(resolve=>server.close(resolve));await instance.close();});
-  const login=username=>fetch('http://127.0.0.1:'+server.address().port+'/api/auth/demo-signin',{method:'POST',headers:{origin:'http://localhost:3000','content-type':'application/json'},body:JSON.stringify({username,password:'demo-private-pass'})});
-  assert.equal((await login('keliru')).status,401);
-  const success=await login('uji');
+  const base='http://127.0.0.1:'+server.address().port+'/api';
+  const post=(path,body,cookie)=>fetch(base+path,{method:'POST',headers:{origin:'http://localhost:3000','content-type':'application/json',...(cookie?{cookie}:{})},body:JSON.stringify(body)});
+  assert.equal((await post('/auth/demo-signin',{username:'keliru',password:'demo-private-pass'})).status,401);
+  const success=await post('/auth/demo-signin',{username:'uji',password:'demo-private-pass'});
   assert.equal(success.status,200);
-  const overview=await fetch('http://127.0.0.1:'+server.address().port+'/api/overview',{headers:{cookie:success.headers.getSetCookie()[0].split(';')[0]}});
+  const cookie=success.headers.getSetCookie()[0].split(';')[0];
+  const overview=await fetch(base+'/overview',{headers:{cookie}});
   assert.equal(overview.status,200);
+  assert.equal((await fetch(base+'/admin/users',{headers:{cookie}})).status,403);
+  const me=await (await fetch(base+'/session',{headers:{cookie}})).json();
+  assert.equal(me.user.owner_demo,true);
+  assert.equal(me.user.role,'viewer');
+});
+
+test('Pendaftaran langsung aktif tanpa persetujuan, dan status akun ditegakkan di backend',async t=>{
+  const instance=await createApp({},true,{admin:'local-admin-test',viewer:'local-viewer-test'});
+  const server=instance.app.listen(0,'127.0.0.1');
+  await once(server,'listening');
+  t.after(async()=>{await new Promise(resolve=>server.close(resolve));await instance.close();});
+  const base='http://127.0.0.1:'+server.address().port+'/api';
+  const call=(path,body,cookie)=>fetch(base+path,{method:'POST',headers:{origin:'http://localhost:4173','content-type':'application/json',...(cookie?{cookie}:{})},body:JSON.stringify(body)});
+  const account={study_group:'X RPL 1',username:'langsung.masuk',password:'abcdefgh',name:'Anggota Langsung'};
+  const registered=await call('/auth/signup',account);
+  assert.equal(registered.status,201);
+  assert.equal((await registered.json()).status,'active');
+  const login=await call('/auth/signin',account);
+  assert.equal(login.status,200);
+  const cookie=login.headers.getSetCookie()[0].split(';')[0];
+  assert.equal((await fetch(base+'/overview',{headers:{cookie}})).status,200);
+  assert.equal((await fetch(base+'/admin/users',{headers:{cookie}})).status,403);
+  assert.equal((await call('/auth/signin',{...account,password:'salah-salah'})).status,401);
+  const admin=(await call('/auth/signin',{username:'admin',password:'local-admin-test'})).headers.getSetCookie()[0].split(';')[0];
+  const users=await (await fetch(base+'/admin/users',{headers:{cookie:admin}})).json();
+  const target=users.find(user=>user.username===account.username);
+  assert.equal(target.status,'active');
+  assert.equal((await fetch(base+'/admin/users/'+target.id,{method:'DELETE',headers:{origin:'http://localhost:4173',cookie:admin}})).status,204);
+  const blocked=await call('/auth/signin',account);
+  assert.equal(blocked.status,403);
+  assert.match((await blocked.json()).error,/dinonaktifkan/);
 });
