@@ -237,6 +237,7 @@ async function openAction(action,value) {
   if(action==='link'&&item) showDialog('Tautkan fingerprint',`<p>${h(item.full_name)}</p>`+
     slotField(item),
     persist('/admin/members/'+item.id+'/fingerprint','PATCH',x=>({fingerprint_id:x.fingerprint_id?Number(x.fingerprint_id):null})));
+  if(action==='approve'&&item) showDialog('Aktifkan akun',`<p>Aktifkan akses <strong>${h(item.username)}</strong> sebagai ${item.role==='admin'?'Admin':'Pelihat'}? Pastikan kamu mengenal pemilik akun ini.</p>`,persist('/admin/users','POST',()=>({username:item.username,role:item.role})),'Aktifkan akses');
   if(action==='revoke'&&item) showDialog('Cabut akses akun',`<p>Akhiri semua sesi dan cabut akses <strong>${h(item.username)}</strong>?</p>`,persist('/admin/users/'+item.id,'DELETE',()=>null),'Cabut akses');
   if(action==='picket-remove'&&item) showDialog('Hapus jadwal petugas',`<p>Hapus <strong>${h(item.full_name)}</strong> dari jadwal hari ini?</p>`,persist('/picket/'+item.id,'DELETE',()=>null),'Hapus jadwal');
   if(action==='picket-add') {
@@ -320,7 +321,7 @@ function showRecovery(code,temporary=false){
   showDialog('Kode pemulihan', '<p>'+(temporary?'Sampaikan kode secara privat setelah identitas pemilik akun diperiksa. Berlaku 15 menit.':'Simpan kode sekali pakai ini di tempat pribadi untuk memulihkan akunmu.')+'</p><label>Kode pemulihan<input readonly value="'+h(code)+'" style="width:100%" /></label>'+btn('Sudah disimpan','close','primary'));
 }
 function renderAccount(mode) {
-  root.innerHTML=login(state.session.demo,mode);
+  root.innerHTML=login(state.session.demo,mode,state.session.approval);
   startBackgroundVideo();
   watchSections();
 }
@@ -342,7 +343,7 @@ root.addEventListener('submit',async event=>{
       renderAccount('signin');
       const next=$('#account-form');
       next.elements.username.value=values.username;
-      next.querySelector('.auth-message').textContent=signup?'Akun terdaftar. Masuk setelah admin mengaktifkan akses.':'Kata sandi sudah diganti. Silakan masuk kembali.';
+      next.querySelector('.auth-message').textContent=signup?(result.status==='active'?'Akun terdaftar dan sudah aktif. Silakan masuk.':'Akun terdaftar dan menunggu persetujuan admin. Kamu bisa masuk setelah disetujui.'):'Kata sandi sudah diganti. Silakan masuk kembali.';
       showRecovery(result.recovery);
 
     } else {state.page='';await getSession();}
