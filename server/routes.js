@@ -166,31 +166,19 @@ export function registerRoutes(app,db,cfg) {
     });
     res.json({id:reportId});
   });
-  app.get('/api/admin/members',admin,async(req,res)=>res.json(await rows(db,'SELECT m.*,u.username FROM members m LEFT JOIN users u ON u.id=m.user_id WHERE m.is_active ORDER BY lower(m.division),lower(m.class_name),lower(m.full_name),m.id')));
+  app.get('/api/admin/members',admin,async(req,res)=>res.json(await rows(db,'SELECT m.*,u.username,u.status AS account_status FROM members m LEFT JOIN users u ON u.id=m.user_id WHERE m.is_active ORDER BY lower(m.division),lower(m.class_name),lower(m.full_name),m.id')));
+  // Daftar anggota dikelola admin dan terpisah dari akun login: menambah anggota tidak membuat akun atau kata sandi.
   app.post('/api/admin/members',admin,async(req,res)=>{
-    const item=memberFields.extend({username:usernameField,password:z.string().min(8).max(128)}).parse(req.body);
-    if(item.username===cfg.demoUsername||item.username===cfg.adminUsername) throw fail(409,'Username sudah digunakan.');
-    const hash=await passwordHash(item.password);
-    res.status(201).json(await db.transaction(async tx=>{
-      const user=await first(tx,"INSERT INTO users(username,name,password_hash,role) VALUES($1,$2,$3,'viewer') RETURNING id",item.username,item.full_name,hash);
-      return first(tx,'INSERT INTO members(full_name,class_name,division,user_id,fingerprint_id,fingerprint_device) VALUES($1,$2,$3,$4,$5,$6) RETURNING id',item.full_name,item.class_name,item.division,user.id,item.fingerprint_id??null,item.fingerprint_id?cfg.device:null);
-    }));
+    const item=memberFields.parse(req.body);
+    res.status(201).json(await first(db,"INSERT INTO members(full_name,class_name,division,fingerprint_id,fingerprint_device,source) VALUES($1,$2,$3,$4,$5,'admin') RETURNING id",item.full_name,item.class_name,item.division,item.fingerprint_id??null,item.fingerprint_id?cfg.device:null));
   });
   app.patch('/api/admin/members/:id',admin,async(req,res)=>{
-    const item=memberFields.extend({username:usernameField.optional(),password:z.string().min(8).max(128).optional()}).parse(req.body);
-    if(item.username===cfg.demoUsername) throw fail(409,'Username sudah digunakan.');
-    const hash=item.password?await passwordHash(item.password):null;
+    const item=memberFields.parse(req.body);
     await db.transaction(async tx=>{
       const member=await first(tx,'UPDATE members SET full_name=$2,class_name=$3,division=$4 WHERE id=$1 AND is_active RETURNING user_id',id.parse(req.params.id),item.full_name,item.class_name,item.division);
       if(!member) throw fail(404,'Anggota tidak ditemukan.');
       if(item.fingerprint_id!==undefined) await rows(tx,'UPDATE members SET fingerprint_id=$2,fingerprint_device=$3 WHERE id=$1',id.parse(req.params.id),item.fingerprint_id,item.fingerprint_id?cfg.device:null);
-      if(member.user_id){
-        await rows(tx,'UPDATE users SET name=$2,username=coalesce($3,username),password_hash=coalesce($4,password_hash) WHERE id=$1',member.user_id,item.full_name,item.username??null,hash);
-        if(hash)await rows(tx,'DELETE FROM sessions WHERE user_id=$1',member.user_id);
-      }else if(item.username && hash){
-        const user=await first(tx,"INSERT INTO users(username,name,password_hash,role) VALUES($1,$2,$3,'viewer') RETURNING id",item.username,item.full_name,hash);
-        await rows(tx,'UPDATE members SET user_id=$2 WHERE id=$1',id.parse(req.params.id),user.id);
-      }else if(item.username||hash)throw fail(400,'Isi username dan kata sandi untuk membuat akun.');
+      if(member.user_id) await rows(tx,'UPDATE users SET name=$2 WHERE id=$1 AND NOT owner_demo',member.user_id,item.full_name);
     });
     res.sendStatus(204);
   });

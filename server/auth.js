@@ -64,7 +64,7 @@ export function authentication(app,db,cfg) {
         WHERE users.password_hash IS NULL AND users.role='viewer' AND users.status='active' AND NOT users.owner_demo RETURNING id`,username,name,hash,digest(recovery),status);
       if(!account) throw fail(409,'Username sudah terdaftar. Gunakan formulir masuk atau hubungi admin.');
       // Profil dari formulir disimpan tetapi tidak aktif: pendaftar bisa login, namun baru masuk daftar anggota setelah admin mengonfirmasi.
-      await rows(tx,'INSERT INTO members(user_id,full_name,class_name,division,is_active) VALUES($1,$2,$3,$4,$5)',account.id,name,class_name,division,false);
+      await rows(tx,"INSERT INTO members(user_id,full_name,class_name,division,is_active,source) VALUES($1,$2,$3,$4,$5,'register')",account.id,name,class_name,division,false);
     });
     res.status(201).json({recovery,status});
   });
