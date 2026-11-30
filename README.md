@@ -44,7 +44,7 @@ Panduan endpoint, relasi database, migrasi, dan pemeriksaan ujung ke ujung terse
 | `frontend/` | Komponen portal, ES modules, Tailwind CSS, navigasi ikon, grafik kehadiran, logo dan favicon, dialog admin |
 | `server/` | Express, username dan kata sandi, sesi dan RBAC, upload foto, webhook dan heartbeat |
 | `database/schema.sql` | Skema, constraint, dan indeks PostgreSQL |
-| `firmware/` | Sketch Arduino/C++, template pengaturan, wiring dan enrollment ESP32-C3 |
+| `firmware/` | Sketch Arduino/C++, template pengaturan, wiring dan enrollment ESP32S |
 | `test/` | Uji integrasi REST dengan data fiktif |
 | `compose.yaml` | PostgreSQL lokal opsional |
 

@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import sharp from 'sharp';
 import { createApp } from '../server/gateway.js';
 
-test('Alur admin, pelihat, foto, dan sinkronisasi ESP32-C3',async t=>{
+test('Alur admin, pelihat, foto, dan sinkronisasi ESP32S',async t=>{
   t.mock.timers.enable({apis:['Date'],now:new Date('2026-11-28T03:00:00Z')});
   const instance=await createApp({OWNER_DEMO_USERNAME:'demo',OWNER_DEMO_PASSWORD:'demo-only-pass'},true,{admin:'local-admin-test',viewer:'local-viewer-test'});
   const server=instance.app.listen(0,'127.0.0.1');
@@ -113,7 +113,7 @@ test('Alur admin, pelihat, foto, dan sinkronisasi ESP32-C3',async t=>{
   const used=members.find(m=>m.fingerprint_id && m.id!==memberId);
   assert.equal((await call('/admin/members/'+memberId+'/fingerprint',{method:'PATCH',cookie:admin,body:{fingerprint_id:used.fingerprint_id}})).status,409);
   const eventId=randomUUID();
-  const scan=(options={})=>call('/iot/fingerprint-attendance',{method:'POST',body:{device_id:'ESP32-C3-LAB-01',fingerprint_id:99,event_id:eventId,...options.body},headers:options.headers??{'X-Device-Token':'demo-local-device-token'}});
+  const scan=(options={})=>call('/iot/fingerprint-attendance',{method:'POST',body:{device_id:'ESP32S-LAB-01',fingerprint_id:99,event_id:eventId,...options.body},headers:options.headers??{'X-Device-Token':'demo-local-device-token'}});
   assert.equal((await scan({headers:{}})).status,401);
   const firstScan=await scan();
   assert.equal(firstScan.status,200);
@@ -133,7 +133,7 @@ test('Alur admin, pelihat, foto, dan sinkronisasi ESP32-C3',async t=>{
   assert.equal((await call('/attendance',{method:'PUT',cookie:admin,body:correction})).status,200);
   const updated=(await call('/attendance?date='+today,{cookie:viewer})).result.find(row=>row.member_id===memberId);
   assert.equal(updated.status,'absent');
-  assert.equal(updated.method,'esp32_c3_fingerprint');
+  assert.equal(updated.method,'fingerprint');
   assert.equal(updated.check_in_time,null);
   assert.equal(updated.check_out_time,null);
   assert.equal((await scan({body:{event_id:randomUUID()}})).result.type,'UNCHANGED');

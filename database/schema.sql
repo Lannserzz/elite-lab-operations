@@ -52,7 +52,7 @@ CREATE TABLE IF NOT EXISTS attendances (
   id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   member_id integer NOT NULL REFERENCES members(id),
   date date NOT NULL, check_in_time time, check_out_time time,
-  method text NOT NULL CONSTRAINT attendance_method_c3 CHECK (method IN ('esp32_c3_fingerprint','manual')),
+  method text NOT NULL CONSTRAINT attendance_method_source CHECK (method IN ('fingerprint','manual')),
   status text NOT NULL CONSTRAINT attendance_status_with_absence CHECK (status IN ('present','absent','excused','competition')),
   notes text NOT NULL DEFAULT '', last_scan_at timestamptz,
   UNIQUE(member_id,date),
@@ -60,10 +60,11 @@ CREATE TABLE IF NOT EXISTS attendances (
   CHECK (status = 'present' OR (check_in_time IS NULL AND check_out_time IS NULL))
 );
 DO $$ BEGIN
-  IF EXISTS (SELECT FROM pg_constraint WHERE conrelid='attendances'::regclass AND conname='attendances_method_check') THEN
-    ALTER TABLE attendances DROP CONSTRAINT attendances_method_check;
-    UPDATE attendances SET method='esp32_c3_fingerprint' WHERE method='esp32_c1_fingerprint';
-    ALTER TABLE attendances ADD CONSTRAINT attendance_method_c3 CHECK (method IN ('esp32_c3_fingerprint','manual'));
+  IF EXISTS (SELECT FROM pg_constraint WHERE conrelid='attendances'::regclass AND conname IN ('attendances_method_check','attendance_method_c3')) THEN
+    ALTER TABLE attendances DROP CONSTRAINT IF EXISTS attendances_method_check;
+    ALTER TABLE attendances DROP CONSTRAINT IF EXISTS attendance_method_c3;
+    UPDATE attendances SET method='fingerprint' WHERE method IN ('esp32_c1_fingerprint','esp32_c3_fingerprint');
+    ALTER TABLE attendances ADD CONSTRAINT attendance_method_source CHECK (method IN ('fingerprint','manual'));
   END IF;
 END $$;
 CREATE INDEX IF NOT EXISTS attendance_date ON attendances(date);

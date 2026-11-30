@@ -26,7 +26,7 @@ export async function createApp(env=process.env,demo=false,fixturePasswords={}) 
   const adminUsername=env.BOOTSTRAP_ADMIN_USERNAME?.trim().toLowerCase();
   const adminPassword=env.BOOTSTRAP_ADMIN_PASSWORD;
   const setupAdmin=adminUsername && /^[a-z0-9][a-z0-9._-]{2,39}$/.test(adminUsername) && adminPassword?.length>=8 && adminPassword.length<=128;
-  const cfg={demo,adminUsername,demoUsername:env.OWNER_DEMO_PASSWORD?(env.OWNER_DEMO_USERNAME||'demo').trim().toLowerCase():null,url,host,port:Number(env.PORT||url.port||4173),device:env.DEVICE_ID||'ESP32-C3-LAB-01',
+  const cfg={demo,adminUsername,demoUsername:env.OWNER_DEMO_PASSWORD?(env.OWNER_DEMO_USERNAME||'demo').trim().toLowerCase():null,url,host,port:Number(env.PORT||url.port||4173),device:env.DEVICE_ID||'ESP32S-LAB-01',
     deviceToken:demo?'demo-local-device-token':(env.DEVICE_TOKEN?.length>=32?env.DEVICE_TOKEN:null),
     storage: demo?await mkdtemp(join(tmpdir(),'elite-demo-')):resolve(env.STORAGE_DIR||join(root,'storage')),root};
   const storageFromDist=relative(join(root,'dist'),cfg.storage);
