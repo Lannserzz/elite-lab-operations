@@ -136,3 +136,49 @@ CREATE TABLE IF NOT EXISTS picket_attendance (
 );
 
 ALTER TABLE attendances ADD COLUMN IF NOT EXISTS device_id text REFERENCES devices(id);
+
+-- Status akun tunggal: pending | active | inactive | disabled.
+-- Kolom is_active tetap ada sebagai cermin (is_active = status='active') agar query lama tetap valid.
+ALTER TABLE users ADD COLUMN IF NOT EXISTS status text;
+DO $status$
+BEGIN
+  IF EXISTS (SELECT 1 FROM users WHERE status IS NULL) THEN
+    UPDATE users u SET status = CASE
+      WHEN u.is_active THEN 'active'
+      -- Pendaftar mandiri yang belum pernah aktif: punya sandi, tidak pernah diundang admin,
+      -- profil anggotanya nonaktif dan belum punya riwayat apa pun.
+      WHEN u.password_hash IS NOT NULL AND u.invited_by IS NULL AND NOT u.owner_demo
+        AND EXISTS (SELECT 1 FROM members m WHERE m.user_id=u.id AND NOT m.is_active)
+        AND NOT EXISTS (SELECT 1 FROM members m JOIN attendances a ON a.member_id=m.id WHERE m.user_id=u.id)
+        AND NOT EXISTS (SELECT 1 FROM members m JOIN picket_schedules p ON p.member_id=m.id WHERE m.user_id=u.id)
+        AND NOT EXISTS (SELECT 1 FROM members m JOIN picket_attendance p ON p.member_id=m.id WHERE m.user_id=u.id)
+        AND NOT EXISTS (SELECT 1 FROM admin_changes c WHERE c.entity_id=u.id AND c.action IN ('access_granted','access_revoked'))
+        AND NOT EXISTS (SELECT 1 FROM reports r WHERE r.submitted_by_username=u.username)
+      THEN 'pending'
+      ELSE 'inactive' END
+    WHERE u.status IS NULL;
+  END IF;
+END $status$;
+ALTER TABLE users ALTER COLUMN status SET DEFAULT 'active';
+ALTER TABLE users ALTER COLUMN status SET NOT NULL;
+DO $check$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='users'::regclass AND conname='users_status_check') THEN
+    ALTER TABLE users ADD CONSTRAINT users_status_check CHECK (status IN ('pending','active','inactive','disabled'));
+  END IF;
+END $check$;
+CREATE OR REPLACE FUNCTION users_sync_status() RETURNS trigger LANGUAGE plpgsql AS $sync$
+BEGIN
+  IF TG_OP='INSERT' THEN
+    IF NOT NEW.is_active AND NEW.status='active' THEN NEW.status:='inactive'; END IF;
+  ELSIF NEW.status IS NOT DISTINCT FROM OLD.status AND NEW.is_active IS DISTINCT FROM OLD.is_active THEN
+    NEW.status:=CASE WHEN NEW.is_active THEN 'active' ELSE 'inactive' END;
+  END IF;
+  NEW.is_active:=(NEW.status='active');
+  RETURN NEW;
+END $sync$;
+DROP TRIGGER IF EXISTS users_sync_status ON users;
+CREATE TRIGGER users_sync_status BEFORE INSERT OR UPDATE ON users FOR EACH ROW EXECUTE FUNCTION users_sync_status();
+
+-- Tampilan peran akun demo disimpan per sesi pada tabel yang sama dengan akun lain.
+ALTER TABLE sessions ADD COLUMN IF NOT EXISTS view_role text CHECK (view_role IN ('viewer','admin'));
