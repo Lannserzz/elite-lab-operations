@@ -96,7 +96,7 @@ test('Alur admin, pelihat, foto, dan sinkronisasi ESP32S',async t=>{
   assert.equal((await review('approved','')).status,409);
   assert.equal((await call('/reports?kind=piket',{cookie:viewer})).result[0].verification_status,'rejected');
 
-  const member=await call('/admin/members',{method:'POST',cookie:admin,body:{fingerprint_id:98,username:'anggota.uji',password:'anggota-pass',full_name:'Anggota Uji',class_name:'XI TEI',division:'Elektronik'}});
+  const member=await call('/admin/members',{method:'POST',cookie:admin,body:{fingerprint_id:98,full_name:'Anggota Uji',class_name:'XI TEI',division:'Elektronik'}});
   assert.equal(member.status,201);
   const memberId=member.result.id;
   assert.equal((await call('/admin/members',{cookie:admin})).result.find(m=>m.id===memberId).fingerprint_id,98);
@@ -105,7 +105,7 @@ test('Alur admin, pelihat, foto, dan sinkronisasi ESP32S',async t=>{
   assert.equal((await call('/attendance',{method:'PUT',cookie:admin,body:newManual})).status,200);
   const previousSaturday=(await call('/attendance?date=2026-11-21',{cookie:viewer})).result;
   assert.equal(previousSaturday.find(m=>m.member_id===memberId).method,'manual');
-  const fields={full_name:'Anggota Uji Baru',class_name:'XI A',division:'Elektronik',username:'anggota.uji'};
+  const fields={full_name:'Anggota Uji Baru',class_name:'XI A',division:'Elektronik'};
   assert.equal((await call('/admin/members/'+memberId,{method:'PATCH',cookie:admin,body:fields})).status,204);
   const members=(await call('/admin/members',{cookie:admin})).result;
   const keys=members.map(m=>[m.division,m.class_name,m.full_name].join('/'));
@@ -137,10 +137,11 @@ test('Alur admin, pelihat, foto, dan sinkronisasi ESP32S',async t=>{
   assert.equal(updated.check_in_time,null);
   assert.equal(updated.check_out_time,null);
   assert.equal((await scan({body:{event_id:randomUUID()}})).result.type,'UNCHANGED');
-  const memberLogin=await call('/auth/signin',{method:'POST',body:{username:'anggota.uji',password:'anggota-pass'}});
-  assert.ok(memberLogin.cookie);
+  const added=(await call('/admin/members',{cookie:admin})).result.find(m=>m.id===memberId);
+  assert.equal(added.username,null);
+  assert.equal(added.source,'admin');
+  assert.equal((await call('/auth/signin',{method:'POST',body:{username:'anggota.uji',password:'anggota-pass'}})).status,401);
   assert.equal((await call('/admin/members/'+memberId,{method:'DELETE',cookie:admin})).status,204);
-  assert.equal((await call('/overview',{cookie:memberLogin.cookie})).status,401);
   const account={study_group:'X RPL 1',username:'undangan.uji',password:'abcdefgh',name:'Anggota Uji'};
   const registered=await call('/auth/signup',{method:'POST',body:account});
   assert.equal(registered.status,201);
