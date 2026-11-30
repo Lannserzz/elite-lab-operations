@@ -182,3 +182,14 @@ CREATE TRIGGER users_sync_status BEFORE INSERT OR UPDATE ON users FOR EACH ROW E
 
 -- Tampilan peran akun demo disimpan per sesi pada tabel yang sama dengan akun lain.
 ALTER TABLE sessions ADD COLUMN IF NOT EXISTS view_role text CHECK (view_role IN ('viewer','admin'));
+
+-- Sumber profil anggota: 'admin' = ditambahkan admin (tanpa akun login), 'register' = berasal dari pendaftaran.
+DO $source$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema=current_schema() AND table_name='members' AND column_name='source') THEN
+    ALTER TABLE members ADD COLUMN source text NOT NULL DEFAULT 'admin' CHECK (source IN ('admin','register'));
+    -- Data lama: profil yang akunnya diaktifkan/diundang admin atau masih menunggu berasal dari pendaftaran.
+    UPDATE members m SET source='register' FROM users u
+      WHERE m.user_id=u.id AND NOT u.owner_demo AND (u.invited_by IS NOT NULL OR u.status='pending');
+  END IF;
+END $source$;
