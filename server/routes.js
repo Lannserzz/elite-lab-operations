@@ -201,7 +201,7 @@ export function registerRoutes(app,db,cfg) {
       if(member.user_id){
         const account=await first(tx,'SELECT role FROM users WHERE id=$1 FOR UPDATE',member.user_id);
         if(account.role==='admin')throw fail(409,'Ubah peran admin sebelum menghapus anggota.');
-        await rows(tx,'UPDATE users SET is_active=false WHERE id=$1',member.user_id);
+        await rows(tx,"UPDATE users SET status='inactive' WHERE id=$1 AND NOT owner_demo",member.user_id);
         await rows(tx,'DELETE FROM sessions WHERE user_id=$1',member.user_id);
       }
     });
@@ -223,11 +223,11 @@ export function registerRoutes(app,db,cfg) {
     if(!target) throw fail(403,'Pemulihan akun ini tidak tersedia.');
     res.json({recovery});
   });
-  app.get('/api/admin/users',admin,async(req,res)=>res.json(await rows(db,'SELECT id,username,name,role,is_active,(password_hash IS NOT NULL) AS signed_in FROM users WHERE NOT owner_demo ORDER BY is_active DESC,username')));
+  app.get('/api/admin/users',admin,async(req,res)=>res.json(await rows(db,"SELECT id,username,name,role,status,is_active,(password_hash IS NOT NULL) AS signed_in FROM users WHERE NOT owner_demo ORDER BY (status='pending') DESC,(status='active') DESC,username")));
   app.post('/api/admin/users',admin,async(req,res)=>{
     const item=z.object({username:usernameField,role}).parse(req.body);
     const result=await db.transaction(async tx=>{
-      const saved=await first(tx,`UPDATE users SET is_active=true,role=$2,invited_by=$3 WHERE username=$1 AND NOT is_active AND password_hash IS NOT NULL RETURNING id`,item.username,item.role,req.user.id);
+      const saved=await first(tx,`UPDATE users SET status='active',role=$2,invited_by=$3 WHERE username=$1 AND status<>'active' AND NOT owner_demo AND password_hash IS NOT NULL RETURNING id`,item.username,item.role,req.user.id);
       if(!saved) throw fail(409,'Pilih akun terdaftar yang belum aktif.');
       await rows(tx,'UPDATE members SET is_active=true WHERE user_id=$1',saved.id);
       await recordAdminChange(tx,req.user,'access_granted',saved.id,item.username+' · '+(item.role==='admin'?'Admin':'Pelihat'));
@@ -239,9 +239,9 @@ export function registerRoutes(app,db,cfg) {
     const target=id.parse(req.params.id);
     if (target===req.user.id) throw fail(409,'Akses akun sendiri tidak dapat dicabut.');
     await db.transaction(async tx=>{
-      const admins=await rows(tx,"SELECT id FROM users WHERE is_active AND role='admin' ORDER BY id FOR UPDATE");
+      const admins=await rows(tx,"SELECT id FROM users WHERE status='active' AND role='admin' ORDER BY id FOR UPDATE");
       if(!admins.some(user=>user.id===req.user.id)) throw fail(403,'Akses admin sudah dicabut.');
-      const changed=await first(tx,'UPDATE users SET is_active=false WHERE id=$1 AND is_active RETURNING username',target);
+      const changed=await first(tx,"UPDATE users SET status='inactive' WHERE id=$1 AND status='active' AND NOT owner_demo RETURNING username",target);
       if(!changed) return;
       await rows(tx,'DELETE FROM sessions WHERE user_id=$1',target);
       await recordAdminChange(tx,req.user,'access_revoked',target,changed.username);

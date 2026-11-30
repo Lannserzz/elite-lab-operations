@@ -12,6 +12,7 @@ import { seedDemo } from './demo.js';
 import { iot } from './iot.js';
 import { registerRoutes } from './routes.js';
 import { registerOperations } from './operations.js';
+import { demoSession } from './demo-session.js';
 
 const root = process.cwd();
 export async function createApp(env=process.env,demo=false,fixturePasswords={}) {
@@ -26,7 +27,9 @@ export async function createApp(env=process.env,demo=false,fixturePasswords={}) 
   const adminUsername=env.BOOTSTRAP_ADMIN_USERNAME?.trim().toLowerCase();
   const adminPassword=env.BOOTSTRAP_ADMIN_PASSWORD;
   const setupAdmin=adminUsername && /^[a-z0-9][a-z0-9._-]{2,39}$/.test(adminUsername) && adminPassword?.length>=8 && adminPassword.length<=128;
-  const cfg={demo,adminUsername,demoUsername:env.OWNER_DEMO_PASSWORD?(env.OWNER_DEMO_USERNAME||'demo').trim().toLowerCase():null,url,host,port:Number(env.PORT||url.port||4173),device:env.DEVICE_ID||'ESP32S-LAB-01',
+  const demoUsernameRaw=(env.OWNER_DEMO_USERNAME||'demo').trim().toLowerCase();
+  const demoReady=/^[a-z0-9][a-z0-9._-]{2,39}$/.test(demoUsernameRaw) && env.OWNER_DEMO_PASSWORD?.length>=8 && env.OWNER_DEMO_PASSWORD.length<=128;
+  const cfg={demo,adminUsername,signupApproval:env.SIGNUP_APPROVAL==='required',demoUsername:demoReady?demoUsernameRaw:null,url,host,port:Number(env.PORT||url.port||4173),device:env.DEVICE_ID||'ESP32S-LAB-01',
     deviceToken:demo?'demo-local-device-token':(env.DEVICE_TOKEN?.length>=32?env.DEVICE_TOKEN:null),
     storage: demo?await mkdtemp(join(tmpdir(),'elite-demo-')):resolve(env.STORAGE_DIR||join(root,'storage')),root};
   const storageFromDist=relative(join(root,'dist'),cfg.storage);
@@ -45,8 +48,22 @@ export async function createApp(env=process.env,demo=false,fixturePasswords={}) 
     if(!existing?.password_hash) await rows(db,`INSERT INTO users(username,role,password_hash) VALUES ($1,'admin',$2)
       ON CONFLICT(username) DO UPDATE SET password_hash=excluded.password_hash WHERE users.role='admin' AND users.password_hash IS NULL`,
       username,await passwordHash(env.BOOTSTRAP_ADMIN_PASSWORD));
+    // Admin bootstrap adalah akun darurat: pastikan tidak terkunci oleh status pending/inactive hasil migrasi.
+    await rows(db,"UPDATE users SET status='active' WHERE username=$1 AND role='admin' AND status IN ('pending','inactive') AND password_hash IS NOT NULL",username);
     if(env.BOOTSTRAP_ADMIN_RECOVERY_CODE?.length>=32 && env.BOOTSTRAP_ADMIN_RECOVERY_CODE.length<=100) await rows(db,"UPDATE users SET recovery_hash=$2 WHERE username=$1 AND role='admin' AND recovery_hash IS NULL",username,digest(env.BOOTSTRAP_ADMIN_RECOVERY_CODE));
   }
+  // Akun demo memakai tabel users yang sama (owner_demo=true). Tanpa konfigurasi demo, semua akun demo dinonaktifkan.
+  if (cfg.demoUsername) {
+    const saved=await rows(db,`INSERT INTO users(username,name,role,status,owner_demo,password_hash) VALUES ($1,'Demo ELITE','viewer','active',true,$2)
+      ON CONFLICT(username) DO UPDATE SET password_hash=excluded.password_hash,status='active',name=excluded.name WHERE users.owner_demo RETURNING id`,cfg.demoUsername,await passwordHash(env.OWNER_DEMO_PASSWORD));
+    if (!saved.length) { console.error('OWNER_DEMO_USERNAME bentrok dengan akun anggota; akun demo tidak dibuat.'); cfg.demoUsername=null; }
+  }
+  await rows(db,"UPDATE users SET status='disabled' WHERE owner_demo AND status='active' AND username IS DISTINCT FROM $1",cfg.demoUsername);
+  // Kebijakan pendaftaran otomatis: pendaftar yang tertahan sebelumnya ikut diaktifkan beserta profil anggotanya.
+  if (!cfg.signupApproval) await db.transaction(async tx=>{
+    const released=await rows(tx,"UPDATE users SET status='active' WHERE status='pending' AND role='viewer' AND NOT owner_demo AND password_hash IS NOT NULL RETURNING id");
+    for (const user of released) await rows(tx,'UPDATE members SET is_active=true WHERE user_id=$1',user.id);
+  });
   const app=express();
   app.disable('x-powered-by');
   app.set('trust proxy',Number(env.TRUST_PROXY_HOPS||0));
@@ -66,7 +83,7 @@ export async function createApp(env=process.env,demo=false,fixturePasswords={}) 
   iot(app,db,cfg);
   const signedIn=authentication(app,db,cfg);
   app.use('/api',signedIn);
-  app.use('/api',(req,res,next)=>req.user.owner_demo?res.status(401).json({error:'Silakan masuk kembali.'}):next());
+  app.use('/api',demoSession(db));
   registerRoutes(app,db,cfg);
   registerOperations(app,db);
   app.use('/api',(req,res)=>res.status(404).json({error:'Endpoint tidak ditemukan.'}));

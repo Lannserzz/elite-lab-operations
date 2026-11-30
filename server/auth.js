@@ -20,11 +20,11 @@ export const usernameField=z.string().trim().toLowerCase().regex(/^[a-z0-9][a-z0
 export function authentication(app,db,cfg) {
 
   const options = { httpOnly:true,sameSite:'lax',secure:cfg.url.protocol==='https:',path:'/' };
-  async function openSession(req,res,id) {
+  async function openSession(req,res,id,viewRole=null) {
     await dropSession(req,res);
     await rows(db,'DELETE FROM sessions WHERE expires_at < now()');
     const raw = token();
-    await rows(db,"INSERT INTO sessions(token_hash,user_id,expires_at) VALUES ($1,$2, now() + $3::int * interval '1 hour')",digest(raw),id,SESSION_HOURS);
+    await rows(db,"INSERT INTO sessions(token_hash,user_id,expires_at,view_role) VALUES ($1,$2, now() + $3::int * interval '1 hour',$4)",digest(raw),id,SESSION_HOURS,viewRole);
     res.cookie('elite_session',raw,{...options,maxAge:SESSION_MS});
   }
   async function dropSession(req,res) {
@@ -35,10 +35,11 @@ export function authentication(app,db,cfg) {
   async function current(req) {
     const raw = cookie(req,'elite_session');
     if (!raw) return null;
-    return await first(db,`SELECT u.id,u.username,u.role,u.name,u.owner_demo FROM sessions s JOIN users u ON u.id=s.user_id
-      WHERE s.token_hash=$1 AND s.expires_at > now() AND u.is_active`,digest(raw)) ?? null;
+    return await first(db,`SELECT u.id,u.username,u.name,u.owner_demo,CASE WHEN u.owner_demo THEN coalesce(s.view_role,u.role) ELSE u.role END AS role
+      FROM sessions s JOIN users u ON u.id=s.user_id
+      WHERE s.token_hash=$1 AND s.expires_at > now() AND u.status='active'`,digest(raw)) ?? null;
   }
-  app.get('/api/session',async(req,res)=>res.json({user:await current(req),demo:cfg.demo,device_id:cfg.device}));
+  app.get('/api/session',async(req,res)=>res.json({user:await current(req),demo:cfg.demo,device_id:cfg.device,approval:cfg.signupApproval}));
   app.post('/api/auth/logout',async(req,res)=>{await dropSession(req,res);res.sendStatus(204);});
 
   const credentials=z.object({username:usernameField,password:z.string().min(1).max(128)});
@@ -54,14 +55,17 @@ export function authentication(app,db,cfg) {
     if(username===cfg.demoUsername || username===cfg.adminUsername) throw fail(409,'Username sudah digunakan.');
     const recovery=token();
     const hash=await passwordHash(password);
+    // Default: akun valid langsung aktif sebagai Pelihat. Persetujuan admin hanya bila SIGNUP_APPROVAL=required.
+    const status=cfg.signupApproval?'pending':'active';
     await db.transaction(async tx=>{
-      const account=await first(tx,`INSERT INTO users(username,name,password_hash,recovery_hash,role,is_active) VALUES ($1,$2,$3,$4,'viewer',false)
-        ON CONFLICT(username) DO UPDATE SET password_hash=excluded.password_hash,recovery_hash=excluded.recovery_hash,name=excluded.name,is_active=false,role='viewer'
-        WHERE users.password_hash IS NULL AND users.role='viewer' AND users.is_active AND NOT users.owner_demo RETURNING id`,username,name,hash,digest(recovery));
+      // Akun yang sudah dibuat admin tanpa sandi (status active) tetap active; pendaftar baru mengikuti kebijakan di atas.
+      const account=await first(tx,`INSERT INTO users(username,name,password_hash,recovery_hash,role,status) VALUES ($1,$2,$3,$4,'viewer',$5)
+        ON CONFLICT(username) DO UPDATE SET password_hash=excluded.password_hash,recovery_hash=excluded.recovery_hash,name=excluded.name,status='active',role='viewer'
+        WHERE users.password_hash IS NULL AND users.role='viewer' AND users.status='active' AND NOT users.owner_demo RETURNING id`,username,name,hash,digest(recovery),status);
       if(!account) throw fail(409,'Username sudah terdaftar. Gunakan formulir masuk atau hubungi admin.');
-      await rows(tx,'INSERT INTO members(user_id,full_name,class_name,division,is_active) VALUES($1,$2,$3,$4,false)',account.id,name,class_name,division);
+      await rows(tx,'INSERT INTO members(user_id,full_name,class_name,division,is_active) VALUES($1,$2,$3,$4,$5)',account.id,name,class_name,division,status==='active');
     });
-    res.status(201).json({recovery});
+    res.status(201).json({recovery,status});
   });
   app.post('/api/auth/reset',async(req,res)=>{
     const {username,password,code}=credentials.extend({password:z.string().min(8).max(128),code:z.string().trim().min(1).max(100)}).parse(req.body);
@@ -76,14 +80,22 @@ export function authentication(app,db,cfg) {
     });
     res.json({recovery});
   });
-  app.post('/api/auth/signin',async(req,res)=>{
+  // Pesan jelas per status; hanya ditampilkan setelah kata sandi benar agar daftar akun tidak bisa ditebak.
+  const blocked={
+    pending:'Akunmu sudah terdaftar dan menunggu persetujuan dari admin. Minta admin mana pun membuka Panel Admin → Daftar akses akun, lalu pilih Setujui.',
+    inactive:'Akses akunmu sedang dinonaktifkan oleh admin. Hubungi admin untuk mengaktifkannya kembali.',
+    disabled:'Akun ini diblokir. Hubungi admin untuk meminta peninjauan.',
+  };
+  app.post(['/api/auth/signin','/api/auth/demo-signin'],async(req,res)=>{
     const {username,password}=credentials.parse(req.body);
-    const user=await first(db,'SELECT id,is_active,password_hash FROM users WHERE username=$1 AND NOT owner_demo',username);
+    const user=await first(db,'SELECT id,status,password_hash,owner_demo FROM users WHERE username=$1',username);
     const [salt,expected]=(user?.password_hash || 'unknown:'+ '0'.repeat(128)).split(':');
     const actual=await derive(password,salt,64);
-    if(!timingSafeEqual(actual,Buffer.from(expected,'hex')) || !user?.password_hash) throw fail(401,'Username atau kata sandi salah.');
-    if(!user.is_active) throw fail(403,'Akses belum aktif. Hubungi admin ELITE untuk mengaktifkan akun.');
-    await openSession(req,res,user.id);
+    const dedicated=req.path.endsWith('/demo-signin');
+    if(!timingSafeEqual(actual,Buffer.from(expected,'hex')) || !user?.password_hash || (dedicated && !user.owner_demo)) throw fail(401,'Username atau kata sandi salah.');
+    if(user.status!=='active') throw fail(403,blocked[user.status] ?? blocked.disabled);
+    // Akun demo selalu mulai sebagai Pelihat; tampilan Admin demo hanya data contoh.
+    await openSession(req,res,user.id,user.owner_demo?'viewer':null);
     res.json({ok:true});
   });
   return async (req,res,next)=>{
