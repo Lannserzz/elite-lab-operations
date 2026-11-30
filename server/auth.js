@@ -63,7 +63,8 @@ export function authentication(app,db,cfg) {
         ON CONFLICT(username) DO UPDATE SET password_hash=excluded.password_hash,recovery_hash=excluded.recovery_hash,name=excluded.name,status='active',role='viewer'
         WHERE users.password_hash IS NULL AND users.role='viewer' AND users.status='active' AND NOT users.owner_demo RETURNING id`,username,name,hash,digest(recovery),status);
       if(!account) throw fail(409,'Username sudah terdaftar. Gunakan formulir masuk atau hubungi admin.');
-      await rows(tx,'INSERT INTO members(user_id,full_name,class_name,division,is_active) VALUES($1,$2,$3,$4,$5)',account.id,name,class_name,division,status==='active');
+      // Profil dari formulir disimpan tetapi tidak aktif: pendaftar bisa login, namun baru masuk daftar anggota setelah admin mengonfirmasi.
+      await rows(tx,'INSERT INTO members(user_id,full_name,class_name,division,is_active) VALUES($1,$2,$3,$4,$5)',account.id,name,class_name,division,false);
     });
     res.status(201).json({recovery,status});
   });

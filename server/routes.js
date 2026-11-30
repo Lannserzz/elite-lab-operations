@@ -227,7 +227,7 @@ export function registerRoutes(app,db,cfg) {
   app.post('/api/admin/users',admin,async(req,res)=>{
     const item=z.object({username:usernameField,role}).parse(req.body);
     const result=await db.transaction(async tx=>{
-      const saved=await first(tx,`UPDATE users SET status='active',role=$2,invited_by=$3 WHERE username=$1 AND status<>'active' AND NOT owner_demo AND password_hash IS NOT NULL RETURNING id`,item.username,item.role,req.user.id);
+      const saved=await first(tx,`UPDATE users SET status='active',role=$2,invited_by=$3 WHERE username=$1 AND (status<>'active' OR EXISTS(SELECT 1 FROM members m WHERE m.user_id=users.id AND NOT m.is_active)) AND NOT owner_demo AND password_hash IS NOT NULL RETURNING id`,item.username,item.role,req.user.id);
       if(!saved) throw fail(409,'Pilih akun terdaftar yang belum aktif.');
       await rows(tx,'UPDATE members SET is_active=true WHERE user_id=$1',saved.id);
       await recordAdminChange(tx,req.user,'access_granted',saved.id,item.username+' · '+(item.role==='admin'?'Admin':'Pelihat'));

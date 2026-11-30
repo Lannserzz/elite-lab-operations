@@ -59,11 +59,9 @@ export async function createApp(env=process.env,demo=false,fixturePasswords={}) 
     if (!saved.length) { console.error('OWNER_DEMO_USERNAME bentrok dengan akun anggota; akun demo tidak dibuat.'); cfg.demoUsername=null; }
   }
   await rows(db,"UPDATE users SET status='disabled' WHERE owner_demo AND status='active' AND username IS DISTINCT FROM $1",cfg.demoUsername);
-  // Kebijakan pendaftaran otomatis: pendaftar yang tertahan sebelumnya ikut diaktifkan beserta profil anggotanya.
-  if (!cfg.signupApproval) await db.transaction(async tx=>{
-    const released=await rows(tx,"UPDATE users SET status='active' WHERE status='pending' AND role='viewer' AND NOT owner_demo AND password_hash IS NOT NULL RETURNING id");
-    for (const user of released) await rows(tx,'UPDATE members SET is_active=true WHERE user_id=$1',user.id);
-  });
+  // Kebijakan pendaftaran otomatis: pendaftar yang tertahan sebelumnya ikut dapat masuk.
+  // Profil anggotanya tetap nonaktif sampai admin mengonfirmasi.
+  if (!cfg.signupApproval) await rows(db,"UPDATE users SET status='active' WHERE status='pending' AND role='viewer' AND NOT owner_demo AND password_hash IS NOT NULL");
   const app=express();
   app.disable('x-powered-by');
   app.set('trust proxy',Number(env.TRUST_PROXY_HOPS||0));
