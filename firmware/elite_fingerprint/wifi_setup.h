@@ -6,8 +6,8 @@
 #include <esp_system.h>
 
 namespace WifiSetup {
-static_assert(sizeof(WIFI_SETUP_PASSWORD) >= 13 && sizeof(WIFI_SETUP_PASSWORD) <= 64,
-              "Isi WIFI_SETUP_PASSWORD dengan 12 hingga 63 karakter.");
+static_assert(sizeof(WIFI_SETUP_PASSWORD) >= 9 && sizeof(WIFI_SETUP_PASSWORD) <= 64,
+              "Isi WIFI_SETUP_PASSWORD dengan 8 hingga 63 karakter.");
 
 constexpr int bootPin = 0;  // BOOT on the ESP32 Dev Module.
 constexpr unsigned long holdMs = 4000;
