@@ -61,18 +61,6 @@ const reveals=new IntersectionObserver(entries=>{
   revealItems(visible);
   visible.forEach(item=>reveals.unobserve(item));
 },{threshold:0});
-function startBackgroundVideo(){
-  const film=root.querySelector('.club-film');
-  if(!film)return;
-  const hero=film.closest('.club-media');
-  const fallback=()=>hero.classList.add('film-fallback');
-  film.muted=true;
-  film.playsInline=true;
-  film.addEventListener('playing',()=>hero.classList.remove('film-fallback'));
-  film.addEventListener('error',fallback);
-  film.addEventListener('waiting',fallback);
-  film.play().catch(fallback);
-}
 function watchSections(){
   reveals.disconnect();
   const elements=root.querySelectorAll('.club-intro h1,.club-lede,.auth-panel,.guide-grid article,.week-board,.quick-link,.ops-metric,.ops-panel,.page-head,.panel,.report,.empty,.admin-tabs,.section-head');
@@ -159,7 +147,6 @@ async function paint({replace=false,append=false,direction=null}={}) {
     if(replace||!$('#main',root)||!$('.layout',root)) root.innerHTML=shell(state.session.user,state.session.demo,page);
     if(direction) updateNavigation(page);
     $('#main').innerHTML=output;
-    startBackgroundVideo();
     if(direction){window.scrollTo(0,0);$('#main').focus({preventScroll:true});}
     if(replace || direction) watchSections();
     else reveals.disconnect();
@@ -422,7 +409,6 @@ function showRecovery(code,temporary=false){
 }
 function renderAccount(mode) {
   root.innerHTML=login(state.session.demo,mode,state.session.approval);
-  startBackgroundVideo();
   watchSections();
 }
 root.addEventListener('submit',async event=>{
@@ -474,6 +460,10 @@ document.addEventListener('click',async event=>{
   try {
     if(action==='authMode') {renderAccount(value);$('#account-form input').focus();return;}
     if(action==='close') return dialog.close();
+    if(action==='toggleFilters'){
+      button.setAttribute('aria-expanded',button.getAttribute('aria-expanded')!=='true');
+      return;
+    }
     if(action==='menu') {
       const opened=$('.layout').classList.toggle('nav-open');
       button.setAttribute('aria-expanded',opened);
@@ -621,7 +611,15 @@ setInterval(async()=>{
       if(element && value!==undefined) element.textContent=value;
     }
     const panel=$('#device-status');
-    if(panel&&isAdmin())panel.outerHTML=devicePanel(overview.device);
+    if(panel&&isAdmin()){
+      const history=panel.querySelector('details');
+      const restoreFocus=history?.querySelector('summary')===document.activeElement;
+      const scrollTop=history?.querySelector('ul')?.scrollTop||0;
+      panel.outerHTML=devicePanel(overview.device,Boolean(history?.open));
+      const updated=$('#device-status details');
+      if(updated?.open) updated.querySelector('ul').scrollTop=scrollTop;
+      if(restoreFocus) updated?.querySelector('summary')?.focus({preventScroll:true});
+    }
     const activity=$('#recent-activity');
     if(activity) {
       const insights=await api('/insights');
@@ -630,7 +628,7 @@ setInterval(async()=>{
         const chart=$('#attendance-trend');
         const selected=chart.querySelector('.trend-bar[aria-pressed=true]');
         const trendChanged=JSON.stringify(insights.trend)!==JSON.stringify(state.insights?.trend);
-        if(trendChanged && !chart.contains(document.activeElement) && selected?.closest('.today-bar')) chart.innerHTML=trendChart(insights.trend,state.period);
+        if(trendChanged && !chart.contains(document.activeElement) && (!selected || selected.closest('.today-bar'))) chart.innerHTML=trendChart(insights.trend,state.period);
         state.insights=insights;
         $('#today-roster').innerHTML=roster(overview.picket);
       }

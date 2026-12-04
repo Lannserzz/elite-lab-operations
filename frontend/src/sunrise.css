@@ -223,3 +223,42 @@ th { background: #ffe7d0 }
 .trend-bar:hover,.trend-bar[aria-pressed=true] { background:#f68a2b22 }
 .trend-legend span i { width:12px; height:12px }
 @media(max-width:760px){ .activity-print>.robot-sticker { width:74% } }
+/* Use open lists for navigation and reserve framed surfaces for working data. */
+.member-footer { display:flex; align-items:center; flex-wrap:wrap; gap:12px 24px; padding:24px max(5vw,18px); background:#f8eddd; color:#49362a; border-top:2px solid var(--orange); font-size:.84rem }
+.member-footer .elite-wordmark { width:90px; height:auto }
+.member-footer span { margin-right:auto }
+.member-footer a { display:inline-flex; align-items:center; gap:6px }
+.club-footer { background:#f8eddd; color:#49362a; border-top:2px solid var(--orange) }
+.club-footer .footer-grid :is(h2,p,address,a),.club-footer .footer-base { color:#49362a }
+.club-footer .footer-grid a:hover { color:var(--burnt) }
+.club-footer .footer-base,.club-footer .footer-grid>* { border-color:#dfc9b5 }
+.club-directory,.week-board { background:transparent; border:0; box-shadow:none; padding:18px 0 }
+.club-directory .quick-grid { grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr)); gap:0 24px }
+.club-directory .quick-link { display:flex; align-items:center; gap:10px; min-height:72px; background:transparent; border:0; border-bottom:1px solid var(--rule); box-shadow:none; border-radius:0; padding:10px 0 }
+.quick-link>svg { margin-left:auto }
+.activity-print>.robot-sticker { width:35%; left:-6% }
+.activity-print { aspect-ratio:1.45 }
+.activity-print::before { display:none }
+.activity-print .print-photo { inset:0; transform:rotate(-2deg); border:2px solid var(--comic-ink) }
+.dashboard-tasks { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(290px,100%),1fr)); gap:18px; margin-bottom:18px }
+.dashboard-tasks #saturday-scan,.dashboard-tasks .dashboard-queue { margin:0 }
+.ops-metrics { gap:0; background:#faecd9; border-block:1px solid var(--rule) }
+.ops-metrics .ops-metric { min-height:0; border:0; background:transparent; border-radius:0; box-shadow:none; padding:14px 18px }
+.ops-metric .metric-top { display:none }
+.ops-board .ops-panel { background:transparent; box-shadow:none; border:0; border-top:1px solid var(--rule); border-radius:0 }
+.device-history summary { cursor:pointer; padding:10px 0; color:#ffe0bd }
+.attendance-ledger { display:block; padding:0; border:0; background:transparent; box-shadow:none }
+.attendance-ledger .filter { display:flex; flex-wrap:wrap; align-items:end; gap:12px; background:transparent; padding:0 0 15px }
+.attendance-ledger .filter label { width:auto; flex:1 1 145px }
+.attendance-ledger .filter label:has(input[type=search]) { flex-grow:2 }
+.attendance-ledger #attendance-count { align-self:center }
+.attendance-ledger .attendance-wrap .btn.outline { border:0; background:transparent; box-shadow:none; color:var(--burnt); text-decoration:underline; text-underline-offset:3px }
+.filter-toggle { display:none }
+@media(max-width:760px){
+  .member-footer { gap:10px 16px }
+  .member-footer span { flex:1 1 50% }
+  .filter-toggle { display:inline-flex; align-items:center; cursor:pointer; min-height:44px; padding:6px 14px; margin-bottom:10px; border:1px solid var(--rule); border-radius:10px; background:var(--apricot); font-weight:650 }
+  .filter-toggle::after { content:"▾"; margin-left:8px }
+  .filter-toggle[aria-expanded=false]+.filter { display:none }
+  .club-directory .quick-link { min-height:55px }
+}

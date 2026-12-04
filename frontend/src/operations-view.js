@@ -1,4 +1,4 @@
-import { btn,empty,h,icon,robotSticker,roster } from './ui.js';
+import { btn,empty,h,icon,roster } from './ui.js';
 
 const locale='id-ID',zone='Asia/Jakarta';
 const shortDate=new Intl.DateTimeFormat(locale,{day:'numeric',month:'short',timeZone:zone});
@@ -33,13 +33,15 @@ export function metricCards(o,admin) {
     ${metric(admin?'shield-check':'images','plum',admin?'Menunggu verifikasi':'Laporan terbaru',admin?'<span data-kpi="pending">'+pending+'</span>':'<span data-kpi="reports">'+o.reports.length+'</span>',admin?'Foto perlu diperiksa':'Foto kegiatan dan piket',admin?'admin':'dokumentasi')}</div>`;
 }
 export function quickNav(admin) {
-  const links=[...modules.slice(0,3),admin?['admin','Panel Admin','Verifikasi dan kelola akses','shield-check','honey']:modules[3]];
+  const links=[...modules.slice(0,4),...(admin?[['admin','Panel Admin','Verifikasi dan kelola akses','shield-check','honey']]:[])];
   return `<nav class="quick-grid" aria-label="Akses cepat">${links.map(([route,label,description,glyph,theme])=>`<a class="quick-link" href="#/${route}">${tile(glyph,theme)}<span><strong>${label}</strong><small>${description}</small></span>${icon('chevron-right',17)}</a>`).join('')}</nav>`;
 }
 
 export function trendChart(trend,period) {
   const data=trend.slice(-period);
   const total=data.reduce((sum,d)=>sum+d.present,0);
+  const periodTabs=`<div class="period-tabs" aria-label="Rentang tren">${[7,14].map(n=>`<button type="button" data-action="period:${n}" aria-pressed="${n===period}">${n} hari</button>`).join('')}</div>`;
+  if(!data.some(d=>d.present||d.excused)) return `<div class="trend-head"><p>Belum ada kehadiran, izin, atau dispensasi dalam ${period} hari terakhir.</p>${periodTabs}</div>`;
   const max=Math.max(4,Math.ceil(Math.max(0,...data.map(d=>d.present+d.excused))/4)*4);
   const columns=data.map((d,i)=>{
     const today=i===data.length-1;
@@ -53,7 +55,7 @@ export function trendChart(trend,period) {
   }).join('');
   const last=data.at(-1);
   return `<div class="trend-head"><div><p class="trend-total">${total} <span>kehadiran</span></p><p class="trend-selection">${last?`${shortDate.format(asDate(last.date))} · ${last.present} hadir · ${last.excused} izin atau dispensasi`:'Belum ada catatan kehadiran.'}</p></div>
-    <div class="period-tabs" aria-label="Rentang tren">${[7,14].map(n=>`<button type="button" data-action="period:${n}" aria-pressed="${n===period}">${n} hari</button>`).join('')}</div></div>
+    ${periodTabs}</div>
     <div class="trend-plot" style="--columns:${data.length||7}"><div class="trend-axis" aria-hidden="true"><span>${max}</span><span>${max/2}</span><span>0</span></div><div class="trend-columns">${columns}</div></div>
     <div class="trend-legend"><span><i></i>Hadir</span><span><i></i>Izin atau dispensasi</span></div>`;
 }
@@ -73,7 +75,7 @@ export function reviewQueue(items) {
 }
 export function operationsBoard(data,insights,period) {
   return `<div class="ops-board">
-    <section class="ops-panel"><div class="ops-panel-head"><div><h2>Tren Kehadiran</h2><p>Rekap absensi per hari</p></div>${robotSticker}</div><div id="attendance-trend">${trendChart(insights.trend,period)}</div></section>
+    <section class="ops-panel"><div class="ops-panel-head"><div><h2>Tren Kehadiran</h2><p>Rekap absensi per hari</p></div></div><div id="attendance-trend">${trendChart(insights.trend,period)}</div></section>
     <section class="ops-panel"><div class="ops-panel-head"><div><h2>Aktivitas Terbaru</h2><p>Presensi dan laporan kegiatan</p></div>${tile('activity','neutral',19)}</div><div id="recent-activity">${recentActivity(insights.activity)}</div></section>
     <section class="ops-panel ops-roster"><div class="ops-panel-head"><div><h2>Petugas Piket Hari Ini</h2><p>Jadwal piket anggota</p></div>${detailLink('Lihat jadwal','piket')}</div><div id="today-roster">${roster(data.picket)}</div></section>
   </div>`;
