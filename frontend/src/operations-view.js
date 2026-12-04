@@ -1,4 +1,4 @@
-import { btn,empty,h,icon,roster } from './ui.js';
+import { btn,empty,h,icon,robotSticker,roster } from './ui.js';
 
 const locale='id-ID',zone='Asia/Jakarta';
 const shortDate=new Intl.DateTimeFormat(locale,{day:'numeric',month:'short',timeZone:zone});
@@ -73,7 +73,7 @@ export function reviewQueue(items) {
 }
 export function operationsBoard(data,insights,period) {
   return `<div class="ops-board">
-    <section class="ops-panel"><div class="ops-panel-head"><div><h2>Tren Kehadiran</h2><p>Rekap absensi per hari</p></div>${tile('chart-no-axes-column','neutral',19)}</div><div id="attendance-trend">${trendChart(insights.trend,period)}</div></section>
+    <section class="ops-panel"><div class="ops-panel-head"><div><h2>Tren Kehadiran</h2><p>Rekap absensi per hari</p></div>${robotSticker}</div><div id="attendance-trend">${trendChart(insights.trend,period)}</div></section>
     <section class="ops-panel"><div class="ops-panel-head"><div><h2>Aktivitas Terbaru</h2><p>Presensi dan laporan kegiatan</p></div>${tile('activity','neutral',19)}</div><div id="recent-activity">${recentActivity(insights.activity)}</div></section>
     <section class="ops-panel ops-roster"><div class="ops-panel-head"><div><h2>Petugas Piket Hari Ini</h2><p>Jadwal piket anggota</p></div>${detailLink('Lihat jadwal','piket')}</div><div id="today-roster">${roster(data.picket)}</div></section>
   </div>`;

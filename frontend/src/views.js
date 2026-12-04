@@ -1,5 +1,5 @@
 const eliteLogo='/elite-logo.png';
-import { badge,btn,days,memberStudy,empty,formatDate,h,icon,initials,reports,roster,shortTime,tags } from './ui.js';
+import { badge,btn,days,memberStudy,empty,formatDate,h,icon,initials,reports,robotSticker,roster,shortTime,tags } from './ui.js';
 import { metricCards,operationsBoard,quickNav,recentActivity,reviewQueue } from './operations-view.js';
 
 export const pages=[
@@ -42,7 +42,7 @@ function programCards(){
 }
 const backgroundVideo='<video class="club-film" autoplay muted loop playsinline preload="metadata" poster="/elite-bersama.webp" aria-hidden="true" tabindex="-1"><source src="/kegiatan.mp4" type="video/mp4"></video>';
 function activityPrint(motion=false){
-  return `<div class="activity-print" aria-hidden="true"><div class="print-photo">${motion?backgroundVideo:'<img src="/elite-bersama.webp" alt="">'}</div><span class="print-stamp print-finger">${icon('fingerprint',56)}</span><span class="print-stamp print-camera">${icon('camera',44)}</span></div>`;
+  return `<div class="activity-print" aria-hidden="true"><div class="print-photo">${motion?backgroundVideo:'<img src="/elite-bersama.webp" alt="">'}</div>${robotSticker}</div>`;
 }
 export function login(demo,mode='signup',approval=false) {
   const signup=mode==='signup', reset=mode==='reset', owner=mode==='demo-signin';
@@ -59,7 +59,7 @@ export function login(demo,mode='signup',approval=false) {
   ${mode==='signin'?btn('Lupa kata sandi?','authMode:reset','outline'):''}${!owner?btn('Masuk ke demo','authMode:demo-signin','outline'):''}</section></div>${programCards()}</div></main>${portalFooter(null)}`;
 }
 const section=(title,subtitle,action='')=>`<div class="section-head"><div><h2>${title}</h2><p>${subtitle}</p></div>${action}</div>`;
-const heading=(label,title,subtitle,action='')=>`<div class="page-head"><span class="route-symbol" aria-hidden="true">${icon(pages.find(([,name])=>name===title)?.[2]||'calendar-days',44)}</span><div><p class="eyebrow"><i></i> ${label}</p><h1>${title}</h1><p>${subtitle}</p></div>${action?'<div class="page-buttons">'+action+'</div>':''}</div>`;
+const heading=(label,title,subtitle,action='')=>`<div class="page-head"><span class="route-symbol" aria-hidden="true">${robotSticker}</span><div><p class="eyebrow"><i></i> ${label}</p><h1>${title}</h1><p>${subtitle}</p></div>${action?'<div class="page-buttons">'+action+'</div>':''}</div>`;
 const more=(label,slug)=>`<a class="ops-link" href="#/${slug}">${label} ${icon('chevron-right',16)}</a>`;
 
 export function home(o,admin) {
@@ -175,7 +175,7 @@ export function picketAttendance(date,items,photos,admin,adjustments,canAdjust){
     '</div></section>'+section('Bukti kegiatan','Foto sebelum, sesudah, dan foto bersama petugas.',canUpload?btn('Tambah foto bukti','upload:piket','primary','camera'):'')+reports(photos,admin);
 }
 export function gallery(items,isAdmin) {
-  return heading('GALERI ELITE','Dokumentasi Foto','Arsip kegiatan dan sesi praktik bersama ELITE.',isAdmin?btn('Unggah dokumentasi','upload:dokumentasi','primary','camera'):'')+ (items.length?reports(items,isAdmin):`<section class="gallery-blank">${icon('camera',48)}<h2>Album kegiatan</h2><p>Belum ada foto kegiatan ELITE di album ini.</p></section>`)+moreReports(items);
+  return heading('GALERI ELITE','Dokumentasi Foto','Arsip kegiatan dan sesi praktik bersama ELITE.',isAdmin?btn('Unggah dokumentasi','upload:dokumentasi','primary','camera'):'')+ (items.length?reports(items,isAdmin):`<section class="gallery-blank">${robotSticker}<h2>Album kegiatan</h2><p>Belum ada foto kegiatan ELITE di album ini.</p></section>`)+moreReports(items);
 }
 export function adminPanel(tab,data,user) {
   const tabs=[['queue','Verifikasi Foto'],['members','Daftar Anggota'],['users','Akses akun'],['audit','Riwayat Perubahan']];
