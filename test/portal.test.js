@@ -238,3 +238,28 @@ test('Pendaftaran langsung aktif tanpa persetujuan, dan status akun ditegakkan d
   assert.equal(blocked.status,403);
   assert.match((await blocked.json()).error,/dinonaktifkan/);
 });
+
+test('Fingerprint piket Senin–Jumat tidak bertabrakan dengan absensi ekskul Sabtu',async t=>{
+  t.mock.timers.enable({apis:['Date'],now:new Date('2026-11-30T03:00:00Z')});
+  const instance=await createApp({},true,{admin:'local-admin-test',viewer:'local-viewer-test'});
+  const server=instance.app.listen(0,'127.0.0.1');
+  await once(server,'listening');
+  t.after(async()=>{await new Promise(resolve=>server.close(resolve));await instance.close();});
+  const base='http://127.0.0.1:'+server.address().port+'/api';
+  const send=(path,body,headers={})=>fetch(base+path,{method:'POST',headers:{origin:'http://localhost:4173','content-type':'application/json',...headers},body:JSON.stringify(body)});
+  const admin=(await send('/auth/signin',{username:'admin',password:'local-admin-test'})).headers.getSetCookie()[0].split(';')[0];
+  const make=async(name,slot)=>(await (await send('/admin/members',{full_name:name,class_name:'XI',division:'Elektronik',fingerprint_id:slot},{cookie:admin})).json()).id;
+  const petugas=await make('Petugas Senin',71), lain=await make('Bukan Petugas',72);
+  assert.equal((await send('/picket',{day:1,member_id:petugas},{cookie:admin})).status,201);
+  const scan=slot=>send('/iot/fingerprint-attendance',{device_id:'ESP32S-LAB-01',fingerprint_id:slot,event_id:randomUUID()},{'X-Device-Token':'demo-local-device-token'});
+  const first=await (await scan(71)).json();
+  assert.deepEqual([first.mode,first.type],['piket','IN']);
+  assert.equal((await (await scan(71)).json()).type,'UNCHANGED');
+  assert.equal((await (await scan(72)).json()).status,'not_scheduled');
+  const roster=(await (await fetch(base+'/picket-attendance?date=2026-11-30',{headers:{cookie:admin}})).json()).roster;
+  const row=roster.find(m=>m.member_id===petugas);
+  assert.deepEqual([row.status,row.method],['present','fingerprint']);
+  assert.equal(roster.some(m=>m.member_id===lain),false);
+  const ekskul=await (await fetch(base+'/attendance?date=2026-11-30',{headers:{cookie:admin}})).json();
+  assert.equal(JSON.stringify(ekskul).includes('Petugas Senin'),false);
+});
