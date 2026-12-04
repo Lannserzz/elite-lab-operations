@@ -7,9 +7,9 @@ Contoh Arduino/C++ ada di `elite_fingerprint/elite_fingerprint.ino`. Identitas p
 3. Buka Serial Monitor 115200 baud dan pilih akhiran baris newline. Jalankan `ENROLL 12` saat operator menyiapkan jari anggota pada perangkat lokal. Beberapa varian memakai kode respons berbeda untuk slot kosong. Jika perintah menolak slot kosong, gunakan prosedur enrollment bawaan sensor lalu tautkan nomor slot di portal. Template sidik jari disimpan oleh sensor. Backend menerima nomor slot.
 4. Dari Panel Admin, tautkan ID slot itu ke profil anggota. Lepas jari sebelum pemindaian berikutnya. Monitor menampilkan hasil presensi; mode UI tersedia melalui portal.
 
-## Daftarkan sidik jari dari web
+## Daftarkan sidik jari lewat USB
 
-Buka **Panel Admin → Daftar Anggota → Daftarkan sidik jari** pada profil yang belum punya slot. Isi nomor slot kosong dan klik **Mulai pendaftaran**. Tunggu ESP32 mengambil permintaan, lalu tempel, lepas, dan tempelkan kembali jari yang sama saat diarahkan. Sensor menyimpan template. Portal menautkan nomor slot setelah perangkat melaporkan keberhasilan. Nomor slot yang sudah terisi tidak ditimpa. Jika alat sempat menyimpan sidik jari tetapi portal gagal menautkan, periksa slot lalu gunakan **Tautkan fingerprint**.
+Pada browser desktop yang mendukung Web Serial, buka **Panel Admin → Daftar Anggota → Daftarkan sidik jari**. Isi slot kosong dan klik **Kirim ENROLL via USB**, lalu pilih port ESP32. Tutup Serial Monitor Arduino IDE sebelum membuka port dari web. Portal menampilkan balasan serial. Setelah sensor berhasil menyimpan sidik jari, klik **Tautkan slot ke anggota** untuk menyimpan tautan di web.
 
 ## Ganti Wi-Fi dari HP
 

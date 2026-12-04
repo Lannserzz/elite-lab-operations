@@ -231,3 +231,5 @@ td { background:#fffefb }
   .device-event { grid-template-columns: 1fr auto; }
   .device-event > span:last-child { grid-column: 1 / -1; }
 }
+
+.serial-enrollment-log { min-height: 5rem; max-height: 13rem; padding: .65rem; white-space: pre-wrap; overflow-wrap: anywhere; }

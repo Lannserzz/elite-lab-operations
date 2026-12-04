@@ -3,7 +3,6 @@ import { z } from 'zod';
 import { first,rows,localDate,weekday } from './db.js';
 import { datedPicket,lockPicketDate } from './picket.js';
 import { saturdaySession,saturdayScanAllowed } from './saturday-session.js';
-import { claimEnrollment,enrollmentDevice } from './enrollment.js';
 import { fail,digest } from './auth.js';
 
 export function iot(app,db,cfg) {
@@ -13,16 +12,13 @@ export function iot(app,db,cfg) {
     if (!cfg.deviceToken || !timingSafeEqual(Buffer.from(digest(supplied)),Buffer.from(digest(cfg.deviceToken)))) throw fail(401,'Token perangkat tidak sah.');
     next();
   }
-  enrollmentDevice(app,db,cfg,authorize,shape);
   app.post('/api/iot/heartbeat',authorize,async(req,res)=>{
-    const heartbeat=shape.extend({sensor_ready:z.boolean().optional(),enrollment_ready:z.boolean().optional()}).parse(req.body);
-    await rows(db,'UPDATE devices SET last_seen=now(),sensor_ready=$2,web_enrollment=$3 WHERE id=$1',
-      cfg.device,heartbeat.sensor_ready??null,heartbeat.enrollment_ready!==undefined);
-    const enrollment=heartbeat.sensor_ready&&heartbeat.enrollment_ready?await claimEnrollment(db,cfg.device):null;
+    const heartbeat=shape.extend({sensor_ready:z.boolean().optional()}).parse(req.body);
+    await rows(db,'UPDATE devices SET last_seen=now(),sensor_ready=$2 WHERE id=$1',cfg.device,heartbeat.sensor_ready??null);
     const {date}=localDate();
     const day=weekday(date);
     const session=await saturdaySession(db,cfg.device,date);
-    res.json({status:'success',scan_enabled:day!==0&&(day!==6||Boolean(session)),session_id:session?.session_id??null,enrollment});
+    res.json({status:'success',scan_enabled:day!==0&&(day!==6||Boolean(session)),session_id:session?.session_id??null});
   });
   app.post('/api/iot/scan-diagnostic',authorize,async(req,res)=>{
     const event=shape.extend({

@@ -7,7 +7,6 @@ import { admin,fail,token,digest,passwordHash,usernameField } from './auth.js';
 import { first,rows,localDate,weekday } from './db.js';
 import { datedPicket,lockPicketDate } from './picket.js';
 import { saturdaySession } from './saturday-session.js';
-import { enrollmentAdmin } from './enrollment.js';
 import { recordAdminChange } from './operations.js';
 
 const date=z.iso.date();
@@ -53,7 +52,6 @@ async function encodePhoto(file){
 }
 
 export function registerRoutes(app,db,cfg) {
-  enrollmentAdmin(app,db,cfg);
   app.get('/api/overview',async(req,res)=>{
     const today=localDate().date;
     const [summary,device,picket,reports,session]=await Promise.all([

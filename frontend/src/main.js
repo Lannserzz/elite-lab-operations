@@ -1,3 +1,4 @@
+import { runSerialEnrollment } from './serial-enrollment.js';
 import { attendanceCameraMarkup,bindAttendanceCamera } from './attendance-camera.js';
 import { api as request,compress } from './api.js';
 import { badge,btn,evidenceImages,evidenceViews,empty,formatDate,h,icon,roster,memberStudy } from './ui.js';
@@ -217,7 +218,7 @@ function persist(path,method,makeBody) {
   return async values=>{await api(path,method,makeBody(values));};
 }
 function slotField(member){
-  const guidance=state.session.user.owner_demo?'Masukkan nomor contoh untuk mencoba penautan.':'Daftarkan jari lewat Serial Monitor dengan perintah ENROLL diikuti nomor slot kosong, misalnya ENROLL 12. Setelah sensor berhasil menyimpan jari, isi nomor yang sama di sini.';
+  const guidance=state.session.user.owner_demo?'Masukkan nomor contoh untuk mencoba penautan.':'Isi hanya jika sidik jari sudah tersimpan di sensor. Untuk mendaftarkan jari baru, simpan anggota dulu, lalu pilih Daftarkan sidik jari di Daftar Anggota.';
   return field('Nomor slot fingerprint (opsional)','<input name="fingerprint_id" type="number" min="1" max="65535" value="'+h(member?.fingerprint_id)+'">')+'<p class="hint">'+guidance+' Kosongkan untuk menyimpan anggota tanpa tautan.</p>';
 }
 async function openAction(action,value) {
@@ -248,34 +249,56 @@ async function openAction(action,value) {
     const used=new Set(state.items.map(member=>member.fingerprint_id));
     let suggested=1;
     while(used.has(suggested)) suggested++;
-    showDialog('Daftarkan sidik jari',
+    showDialog('Serial Monitor · Daftarkan sidik jari',
       '<p><strong>'+h(item.full_name)+'</strong></p>'+
-      field('Nomor slot kosong','<input name="slot" type="number" min="1" max="65535" required value="'+suggested+'">')+
-      '<p id="enrollment-status" role="status" class="hint">Siapkan anggota di dekat sensor. Tunggu instruksi sebelum menempelkan jari.</p>',
-      async values=>{
-        const progress=$('#enrollment-status');
-        let job=await api('/admin/members/'+item.id+'/enrollment','POST',{slot:Number(values.slot)});
-        const end=Date.now()+185000;
-        while(['queued','running'].includes(job.status)&&Date.now()<end){
-          progress.textContent=job.status==='queued'?'Menunggu ESP32 mengambil permintaan. Jangan tempel jari dulu.':
-            'Tempel jari anggota pada sensor, lepaskan setelah terbaca, lalu tempelkan jari yang sama sekali lagi.';
-          await new Promise(resolve=>setTimeout(resolve,2000));
-          job=await api('/admin/enrollment/'+job.id);
-        }
-        if(job.status==='linked'){
-          progress.textContent='Sidik jari tersimpan dan slot sudah tertaut.';
-          return;
-        }
-        const messages={
-          occupied:'Slot sudah terisi di alat. Pilih nomor slot lain.',
-          invalid_slot:'Nomor slot di luar kapasitas sensor.',
-          failed:'Pendaftaran gagal atau waktu habis. Periksa sensor lalu coba lagi.',
-          stored_unlinked:'Sidik jari tersimpan di sensor, tetapi slot belum tertaut. Periksa profil sebelum menautkan slot secara manual.',
-          expired:'Waktu pendaftaran habis. Jika sensor sempat menyimpan jari, periksa slot sebelum mencoba lagi.',
-        };
-        progress.textContent='Periksa status pendaftaran sebelum mencoba lagi.';
-        throw Error(messages[job.status]||messages.expired);
-      },'Mulai pendaftaran');
+      field('Nomor slot kosong','<input id="serial-slot" type="number" min="1" max="65535" required value="'+suggested+'">')+
+      '<p class="hint">Sambungkan ESP32 lewat USB dan tutup Serial Monitor Arduino IDE agar port tersedia.</p>'+
+      '<div class="dialog-actions"><button type="button" class="btn primary" id="serial-enroll">Kirim ENROLL via USB</button>'+
+      '<button type="button" class="btn outline" id="serial-link" hidden>Tautkan slot ke anggota</button></div>'+
+      '<p id="serial-status" role="status" class="hint">Pilih port ESP32 saat browser meminta izin.</p>'+
+      '<pre id="serial-log" class="device-events serial-enrollment-log" aria-label="Output serial"></pre>');
+    const slot=$('#serial-slot');
+    const send=$('#serial-enroll');
+    const link=$('#serial-link');
+    const status=$('#serial-status');
+    const log=$('#serial-log');
+    const controller=new AbortController();
+    let savedSlot;
+    dialog.addEventListener('close',()=>controller.abort(),{once:true});
+    send.addEventListener('click',async()=>{
+      const number=slot.valueAsNumber;
+      if(!slot.reportValidity()) return;
+      if(used.has(number)){status.textContent='Slot ini sudah tertaut ke anggota. Pilih slot lain.';return;}
+      send.disabled=slot.disabled=true;
+      link.hidden=true;
+      log.textContent='';
+      status.textContent='Pilih port ESP32 untuk mengirim perintah.';
+      try{
+        const enrolled=await runSerialEnrollment({serial:navigator.serial,slot:number,signal:controller.signal,onLine:line=>{
+          log.textContent=(log.textContent+'\n'+line).trimStart().slice(-6000);
+          log.scrollTop=log.scrollHeight;
+          if(line.startsWith('Tempel jari')) status.textContent='Tempel jari, lepas, lalu tempel kembali jari yang sama.';
+        }});
+        savedSlot=enrolled?number:undefined;
+        link.hidden=!enrolled;
+        status.textContent=enrolled?'Sensor berhasil menyimpan sidik jari. Kamu bisa menautkan slot ini ke anggota.':
+          'Sensor menolak pendaftaran atau proses gagal. Periksa respons di bawah.';
+      }catch(error){
+        if(!controller.signal.aborted) status.textContent=error.name==='NotFoundError'?'Port belum dipilih. Coba lagi.':error.message;
+      }finally{send.disabled=slot.disabled=false;}
+    });
+    link.addEventListener('click',async()=>{
+      link.disabled=send.disabled=slot.disabled=true;
+      try{
+        await api('/admin/members/'+item.id+'/fingerprint','PATCH',{fingerprint_id:savedSlot});
+        dialog.close();
+        await paint();
+        notice('Slot sidik jari berhasil ditautkan.');
+      }catch(error){
+        if(dialog.open) status.textContent=error.message;
+        else notice('Slot tersimpan. Muat ulang daftar anggota.');
+      }finally{link.disabled=send.disabled=slot.disabled=false;}
+    });
     return;
   }
   if(action==='link'&&item) showDialog('Tautkan fingerprint',`<p>${h(item.full_name)}</p>`+
