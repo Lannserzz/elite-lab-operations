@@ -132,7 +132,7 @@ export function attendanceTable(items,isAdmin=false) {
 export function attendance(state,items,isAdmin,photos) {
   return heading('PRESENSI','Absensi Anggota','Periksa kehadiran ekskul setiap Sabtu dan lihat catatan masuk atau pulang.',(isAdmin?btn('Catat kehadiran','attendance','outline','plus'):'')+btn('Unggah bukti','upload:ekskul','primary','camera'))+
   `<section class="panel"><div class="filter"><label>Tanggal <input id="attendance-date" type="date" value="${state.date}"></label><label>Cari anggota <input id="attendance-search" type="search" placeholder="Nama, kelas, atau jurusan" aria-label="Cari anggota" value="${h(state.attendanceSearch)}"></label><label>Status <select id="attendance-status"><option value="">Semua status</option><option value="present">Hadir</option><option value="absent">Tidak hadir</option><option value="unmarked">Belum tercatat</option><option value="excused">Izin</option><option value="competition">Dispensasi</option></select></label><span id="attendance-count" class="mono"></span></div><div id="attendance-list">${attendanceTable(items,isAdmin)}</div></section>`+
-  section('Bukti kegiatan ekskul','Foto sebelum, foto bersama, dan sesudah untuk tanggal yang dipilih.')+reports(photos,isAdmin);
+  section('Bukti kegiatan ekskul','Foto sebelum dan sesudah kegiatan untuk tanggal yang dipilih.')+reports(photos,isAdmin);
 }
 export function picket(state,items,isAdmin,canAdjust) {
   return heading('ELITE','Jadwal Piket','Pembagian petugas rutin setiap hari kerja.',

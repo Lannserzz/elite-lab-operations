@@ -21,9 +21,13 @@ export function roster(items) {
   if(!items.length) return empty('Belum ada petugas terjadwal.');
   return '<ul class="roster">'+items.map(x=>'<li><span class="avatar">'+h(initials(x.full_name))+'</span><span><strong>'+h(x.full_name)+'</strong><small>'+h(memberStudy(x))+'</small></span></li>').join('')+'</ul>';
 }
-export const evidenceViews=[['before','Sebelum'],['after','Sesudah'],['group','Foto bersama']];
+const attendanceEvidenceViews=[['before','Sebelum'],['after','Sesudah']];
+export function evidenceViews(kind){
+  return kind==='ekskul'?attendanceEvidenceViews:[...attendanceEvidenceViews,['group','Foto bersama']];
+}
 export function evidenceImages(r){
-  return '<div class="evidence-strip">'+evidenceViews.map(([key,label])=>{
+  const layout=r.kind==='ekskul'?' attendance-evidence':'';
+  return '<div class="evidence-strip'+layout+'">'+evidenceViews(r.kind).map(([key,label])=>{
     const local=r.demoImages?.[key];
     const urls=local?(Array.isArray(local)?local:[local]):Array.from({length:r.photo_counts?.[key]||1},
       (_,index)=>r.photo_url+'?view='+key+(index?'&position='+(index+1):''));

@@ -287,10 +287,11 @@ async function openAction(action,value) {
   if(action==='upload' && (value==='piket'||value==='ekskul')){
     const picket=value==='piket';
     const date=picket?state.picketDate:state.date;
+    const categories=evidenceViews(value);
     showDialog(picket?'Unggah bukti piket':'Unggah bukti ekskul',
       field(picket?'Tanggal piket':'Tanggal ekskul','<input type="date" name="date" readonly value="'+h(date)+'">')+
       (picket?'<fieldset><legend>Petugas yang hadir dalam foto</legend>'+(state.items.length?'':'<small>Belum ada petugas terjadwal. Bukti tetap bisa diunggah.</small>')+state.items.map(m=>'<label><input type="checkbox" name="present" value="'+m.member_id+'"'+(m.status==='present'?' checked':'')+'> '+h(m.full_name)+'</label>').join('')+'<small>Petugas yang belum hadir dicatat tidak hadir.</small></fieldset>':'')+
-      evidenceViews.map(([key,label])=>field(label,'<input required multiple type="file" accept="image/*" name="'+key+'">')).join('')+
+      categories.map(([key,label])=>field(label,'<input required multiple type="file" accept="image/*" name="'+key+'">')).join('')+
       '<p class="hint">Pilih 1–5 foto per kategori. Foto dikompresi otomatis dengan batas 4 MB per kiriman.</p>'+
       '<p class="hint">Diunggah sebagai '+h(state.session.user.name||state.session.user.username)+(state.session.user.owner_demo?'. Bukti demo tersimpan di browser ini.':'.')+'</p>',
       async(values,form)=>{
@@ -298,7 +299,7 @@ async function openAction(action,value) {
         if(picket?![1,2,3,4,5].includes(day):day!==6) throw Error(picket?'Pilih hari Senin sampai Jumat.':'Pilih tanggal Sabtu.');
         const ids=new FormData(form).getAll('present');
         if(picket&&state.items.length&&!ids.length)throw Error('Pilih petugas yang hadir.');
-        const groups=evidenceViews.map(([key])=>[key,[...form.elements[key].files]]);
+        const groups=categories.map(([key])=>[key,[...form.elements[key].files]]);
         if(groups.some(([,files])=>files.length<1||files.length>5)) throw Error('Pilih 1–5 foto untuk setiap kategori.');
         const maxBytes=Math.floor(4_000_000/groups.reduce((total,[,files])=>total+files.length,0));
         const payload=new FormData();let size=0;

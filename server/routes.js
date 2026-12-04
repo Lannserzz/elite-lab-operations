@@ -181,7 +181,9 @@ export function registerRoutes(app,db,cfg) {
       if(!extra) throw fail(404,'Foto tidak ditemukan.');
       return res.type('image/webp').send(Buffer.from(extra.photo_data));
     }
-    const column={before:'before_photo',after:'after_photo',group:'photo_data'}[view];
+    const column=req.query.view===undefined
+      ?"CASE WHEN kind='ekskul' THEN coalesce(photo_data,before_photo) ELSE photo_data END"
+      :{before:'before_photo',after:'after_photo',group:'photo_data'}[view];
     const report=await first(db,'SELECT kind,photo_key,demo_asset,'+column+' AS photo_data FROM reports WHERE id=$1',reportId);
     if(!report) throw fail(404,'Foto tidak ditemukan.');
     if(report.photo_data) return res.type('image/webp').send(Buffer.from(report.photo_data));
@@ -200,49 +202,51 @@ export function registerRoutes(app,db,cfg) {
       WHERE a.from_date=$1 OR a.to_date=$1 ORDER BY lower(m.full_name),a.id`,day);
     res.json({roster,photos,adjustments});
   });
-  const categories=['before','after','group'];
+  const attendanceCategories=['before','after'];
+  const picketCategories=[...attendanceCategories,'group'];
   const maxPhotos=5;
-  const evidence=multer({limits:{files:categories.length*maxPhotos,fileSize:4_000_000,fields:2,fieldSize:2048}});
-  const evidenceFields=evidence.fields(categories.map(name=>({name,maxCount:maxPhotos})));
-  async function encodeEvidence(req){
-    const groups=categories.map(category=>req.files?.[category]??[]);
-    if(groups.some(files=>!files.length)) throw fail(400,'Pilih minimal satu foto untuk setiap kategori.');
-    if(groups.flat().reduce((total,file)=>total+file.size,0)>4_000_000)
+  const evidenceFields=categories=>multer({
+    limits:{files:categories.length*maxPhotos,fileSize:4_000_000,fields:2,fieldSize:2048},
+  }).fields(categories.map(name=>({name,maxCount:maxPhotos})));
+  async function encodeEvidence(req,categories){
+    const groups=categories.map(category=>[category,req.files?.[category]??[]]);
+    if(groups.some(([,files])=>!files.length)) throw fail(400,'Pilih minimal satu foto untuk setiap kategori.');
+    if(groups.flatMap(([,files])=>files).reduce((total,file)=>total+file.size,0)>4_000_000)
       throw fail(400,'Total foto dalam satu kiriman maksimal 4 MB.');
-    const photos=[];
-    for(const files of groups){
+    const photos={};
+    for(const [category,files] of groups){
       const encoded=[];
       for(const file of files) encoded.push(await encodePhoto(file));
-      photos.push(encoded);
+      photos[category]=encoded;
     }
     return photos;
   }
   async function saveEvidence(tx,{kind:reportKind,day,user,photos,participants=null,snapshot=null}){
-    const [[before],[after],[group]]=photos;
+    const {before:[before],after:[after],group:[group]=[]}=photos;
     const report=await first(tx,`INSERT INTO reports(kind,date,caption,photo_key,submitted_by_username,uploader_name,
       participants,picket_snapshot,before_photo,after_photo,photo_data) VALUES ($1,$2,$3,$4,$5,$6,$7,$8::jsonb,$9,$10,$11) RETURNING id`,
       reportKind,day,reportKind==='piket'?'Bukti piket':'Bukti kegiatan ekskul',randomUUID()+'.webp',
-      user.username,user.name,participants,snapshot===null?null:JSON.stringify(snapshot),before,after,group);
-    for(const [index,category] of categories.entries()){
-      for(const [offset,photo] of photos[index].slice(1).entries()){
+      user.username,user.name,participants,snapshot===null?null:JSON.stringify(snapshot),before,after,group??null);
+    for(const [category,images] of Object.entries(photos)){
+      for(const [offset,photo] of images.slice(1).entries()){
         await rows(tx,'INSERT INTO picket_report_photos(report_id,category,position,photo_data) VALUES($1,$2,$3,$4)',
           report.id,category,offset+2,photo);
       }
     }
     return report;
   }
-  app.post('/api/attendance-reports',evidenceFields,async(req,res)=>{
+  app.post('/api/attendance-reports',evidenceFields(attendanceCategories),async(req,res)=>{
     const day=date.parse(req.body.date);
     if(weekday(day)!==6) throw fail(400,'Bukti kegiatan ekskul hanya untuk hari Sabtu.');
-    const photos=await encodeEvidence(req);
+    const photos=await encodeEvidence(req,attendanceCategories);
     const report=await db.transaction(tx=>saveEvidence(tx,{kind:'ekskul',day,user:req.user,photos}));
     res.status(201).json(report);
   });
-  app.post('/api/picket-reports',evidenceFields,async(req,res)=>{
+  app.post('/api/picket-reports',evidenceFields(picketCategories),async(req,res)=>{
     const day=date.parse(req.body.date);
     const present=z.array(id).max(300).parse(String(req.body.present_ids??'').split(',').filter(Boolean));
     if(![1,2,3,4,5].includes(weekday(day))) throw fail(400,'Piket berlangsung Senin sampai Jumat.');
-    const photos=await encodeEvidence(req);
+    const photos=await encodeEvidence(req,picketCategories);
     const result=await db.transaction(async tx=>{
       await lockPicketDate(tx,day);
       const snapshot=await picketRoster(tx,day);

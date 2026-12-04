@@ -1,3 +1,5 @@
+import { evidenceViews } from './ui.js';
+
 async function openStore(){
   return new Promise((resolve,reject)=>{
     const request=indexedDB.open('elite-demo-piket',2);
@@ -23,7 +25,7 @@ function dataUrl(blob){
 }
 export async function saveDemoEvidence(user,form,roster,kind){
   const demoImages={};
-  for(const key of ['before','after','group']) demoImages[key]=await Promise.all(form.getAll(key).map(dataUrl));
+  for(const [key] of evidenceViews(kind)) demoImages[key]=await Promise.all(form.getAll(key).map(dataUrl));
   const db=await openStore();
   try{
     await new Promise((resolve,reject)=>{

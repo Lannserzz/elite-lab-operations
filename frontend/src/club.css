@@ -196,6 +196,7 @@ td small {white-space:normal}
 }
 
 .evidence-strip{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.4rem;padding:.75rem}
+.evidence-strip.attendance-evidence{grid-template-columns:repeat(2,minmax(0,1fr))}
 .evidence-strip figure{min-width:0;margin:0}
 .evidence-strip a{display:block;border-radius:.6rem;overflow:hidden}
 .evidence-strip img{display:block;width:100%;aspect-ratio:1;object-fit:cover}
