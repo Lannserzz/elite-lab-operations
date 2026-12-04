@@ -244,6 +244,40 @@ async function openAction(action,value) {
       persist('/admin/members'+(existing?'/'+existing.id:''),existing?'PATCH':'POST',values=>({...Object.fromEntries(Object.entries(values).filter(([,v])=>v!=='')),fingerprint_id:values.fingerprint_id?Number(values.fingerprint_id):null})));
   }
   if(action==='removeMember'&&item)showDialog('Hapus anggota','<p>Hapus '+h(item.full_name)+' dari daftar aktif dan cabut akses masuknya? Riwayat kehadiran tetap tersimpan.</p>',persist('/admin/members/'+item.id,'DELETE',()=>null),'Hapus anggota');
+  if(action==='enroll' && item && isAdmin() && !state.session.user.owner_demo){
+    const used=new Set(state.items.map(member=>member.fingerprint_id));
+    let suggested=1;
+    while(used.has(suggested)) suggested++;
+    showDialog('Daftarkan sidik jari',
+      '<p><strong>'+h(item.full_name)+'</strong></p>'+
+      field('Nomor slot kosong','<input name="slot" type="number" min="1" max="65535" required value="'+suggested+'">')+
+      '<p id="enrollment-status" role="status" class="hint">Siapkan anggota di dekat sensor. Tunggu instruksi sebelum menempelkan jari.</p>',
+      async values=>{
+        const progress=$('#enrollment-status');
+        let job=await api('/admin/members/'+item.id+'/enrollment','POST',{slot:Number(values.slot)});
+        const end=Date.now()+185000;
+        while(['queued','running'].includes(job.status)&&Date.now()<end){
+          progress.textContent=job.status==='queued'?'Menunggu ESP32 mengambil permintaan. Jangan tempel jari dulu.':
+            'Tempel jari anggota pada sensor, lepaskan setelah terbaca, lalu tempelkan jari yang sama sekali lagi.';
+          await new Promise(resolve=>setTimeout(resolve,2000));
+          job=await api('/admin/enrollment/'+job.id);
+        }
+        if(job.status==='linked'){
+          progress.textContent='Sidik jari tersimpan dan slot sudah tertaut.';
+          return;
+        }
+        const messages={
+          occupied:'Slot sudah terisi di alat. Pilih nomor slot lain.',
+          invalid_slot:'Nomor slot di luar kapasitas sensor.',
+          failed:'Pendaftaran gagal atau waktu habis. Periksa sensor lalu coba lagi.',
+          stored_unlinked:'Sidik jari tersimpan di sensor, tetapi slot belum tertaut. Periksa profil sebelum menautkan slot secara manual.',
+          expired:'Waktu pendaftaran habis. Jika sensor sempat menyimpan jari, periksa slot sebelum mencoba lagi.',
+        };
+        progress.textContent='Periksa status pendaftaran sebelum mencoba lagi.';
+        throw Error(messages[job.status]||messages.expired);
+      },'Mulai pendaftaran');
+    return;
+  }
   if(action==='link'&&item) showDialog('Tautkan fingerprint',`<p>${h(item.full_name)}</p>`+
     slotField(item),
     persist('/admin/members/'+item.id+'/fingerprint','PATCH',x=>({fingerprint_id:x.fingerprint_id?Number(x.fingerprint_id):null})));

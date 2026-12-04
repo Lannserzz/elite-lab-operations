@@ -17,6 +17,8 @@ static_assert(SENSOR_RX_PIN >= 0 && SENSOR_TX_PIN >= 0 && SENSOR_RX_PIN != SENSO
 HardwareSerial sensorUart(1);
 Adafruit_Fingerprint sensor(&sensorUart);
 String pendingBody;
+String pendingEnrollmentResult;
+unsigned long nextEnrollmentAttempt = 0;
 String saturdaySessionId;
 unsigned long saturdayPermitAt = 0;
 int lastScanDay = -1;
@@ -79,23 +81,45 @@ bool waitForFinger(bool present) {
   return false;
 }
 
-void enroll(uint16_t slot) {
+const char* enroll(uint16_t slot, bool viaWeb = false) {
   const uint8_t loaded = sensor.loadModel(slot);
   // Empty slots must be confirmed by the sensor. Do not overwrite a valid template.
   if (loaded == FINGERPRINT_OK) {
     Serial.println("Slot sudah terisi. Pilih slot lain.");
-    return;
+    return "occupied";
   }
   if (loaded != FINGERPRINT_DBRANGEFAIL && loaded != FINGERPRINT_NOTFOUND) {
     Serial.println("Sensor tidak dapat memastikan slot kosong.");
-    return;
+    return "failed";
   }
   Serial.println("Tempel jari; setelah terbaca lepaskan, lalu tempel jari yang sama lagi.");
-  const bool success = waitForFinger(true) && sensor.image2Tz(1) == FINGERPRINT_OK &&
+  const bool success = (!viaWeb || waitForFinger(false)) && waitForFinger(true) && sensor.image2Tz(1) == FINGERPRINT_OK &&
     waitForFinger(false) && waitForFinger(true) && sensor.image2Tz(2) == FINGERPRINT_OK &&
     sensor.createModel() == FINGERPRINT_OK && sensor.storeModel(slot) == FINGERPRINT_OK;
   fingerHeld = true;
-  Serial.println(success ? "Pendaftaran lokal berhasil. Tautkan ID slot di Panel Admin." : "Pendaftaran gagal atau waktu habis.");
+  Serial.println(success ? "Pendaftaran berhasil." : "Pendaftaran gagal atau waktu habis.");
+  return success ? "ok" : "failed";
+}
+
+void handleWebEnrollment(const String& response) {
+  const int start = response.indexOf("\"enrollment\":{");
+  if (start < 0) return;
+  const int end = response.indexOf('}', start);
+  if (end < 0) return;
+  const String job = response.substring(start, end);
+  const String idField = "\"id\":\"";
+  const String slotField = "\"slot\":";
+  const int idStart = job.indexOf(idField);
+  const int slotStart = job.indexOf(slotField);
+  if (idStart < 0 || slotStart < 0) return;
+  const int value = idStart + idField.length();
+  if (job.charAt(value + 36) != '"') return;
+  const String id = job.substring(value, value + 36);
+  const long slot = job.substring(slotStart + slotField.length()).toInt();
+  const char* result = slot > 0 && slot < sensor.capacity ? enroll(slot, true) : "invalid_slot";
+  pendingEnrollmentResult = String("{\"device_id\":\"") + DEVICE_ID +
+    "\",\"enrollment_id\":\"" + id + "\",\"result\":\"" + result + "\"}";
+  nextEnrollmentAttempt = millis();
 }
 
 void operatorInput() {
@@ -141,9 +165,18 @@ void loop() {
     if (day == 6) fingerHeld = true;
   }
   const bool online = WiFi.status() == WL_CONNECTED;
+  if (online && !pendingEnrollmentResult.isEmpty() && deadline(nextEnrollmentAttempt)) {
+    const int status = post("/api/iot/enrollment-result", pendingEnrollmentResult);
+    if (status == 200 || status == 400 || status == 404 || status == 409) {
+      pendingEnrollmentResult = "";
+    }
+    Serial.printf("Hasil pendaftaran web HTTP %d\n", status);
+    nextEnrollmentAttempt = millis() + 3000;
+  }
   if (day >= 0 && online && deadline(nextHeartbeat)) {
     const String body = String("{\"device_id\":\"") + DEVICE_ID +
-      "\",\"sensor_ready\":" + (sensorReady ? "true" : "false") + "}";
+      "\",\"sensor_ready\":" + (sensorReady ? "true" : "false") +
+      ",\"enrollment_ready\":" + (pendingBody.isEmpty() && pendingEnrollmentResult.isEmpty() ? "true" : "false") + "}";
     String response;
     const int status = post("/api/iot/heartbeat", body, false, &response);
     if (day == 6) {
@@ -164,6 +197,10 @@ void loop() {
     }
     Serial.printf("Heartbeat HTTP %d\n", status);
     nextHeartbeat = millis() + (day == 6 ? 5000 : 30000);
+    if (status == 200 && sensorReady && pendingBody.isEmpty() && pendingEnrollmentResult.isEmpty()) {
+      handleWebEnrollment(response);
+      if (!pendingEnrollmentResult.isEmpty()) return;
+    }
   }
   const bool canScan = (day >= 1 && day <= 5) ||
     (day == 6 && online && !saturdaySessionId.isEmpty() && millis() - saturdayPermitAt <= 12000);

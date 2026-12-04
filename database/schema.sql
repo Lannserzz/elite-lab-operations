@@ -68,6 +68,19 @@ DO $$ BEGIN
   END IF;
 END $$;
 CREATE INDEX IF NOT EXISTS attendance_date ON attendances(date);
+ALTER TABLE devices ADD COLUMN IF NOT EXISTS web_enrollment boolean NOT NULL DEFAULT false;
+CREATE TABLE IF NOT EXISTS fingerprint_enrollments (
+  id uuid PRIMARY KEY,
+  device_id text NOT NULL REFERENCES devices(id),
+  member_id integer NOT NULL REFERENCES members(id),
+  requested_by integer NOT NULL REFERENCES users(id),
+  slot integer NOT NULL CHECK (slot BETWEEN 1 AND 65535),
+  status text NOT NULL CHECK (status IN ('queued','running','linked','occupied','failed','invalid_slot','stored_unlinked','expired')),
+  expires_at timestamptz NOT NULL
+);
+CREATE UNIQUE INDEX IF NOT EXISTS fingerprint_enrollment_active_device
+  ON fingerprint_enrollments(device_id) WHERE status IN ('queued','running');
+
 CREATE TABLE IF NOT EXISTS saturday_scan_sessions (
   device_id text NOT NULL REFERENCES devices(id),
   date date NOT NULL CHECK (extract(isodow FROM date)=6),
