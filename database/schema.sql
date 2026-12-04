@@ -106,7 +106,7 @@ CREATE INDEX IF NOT EXISTS picket_adjustments_to ON picket_adjustments(to_date);
 
 CREATE TABLE IF NOT EXISTS reports (
   id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-  kind text NOT NULL CHECK (kind IN ('piket','dokumentasi')),
+  kind text NOT NULL,
   date date NOT NULL,
   division text,
   caption text NOT NULL,
@@ -116,9 +116,16 @@ CREATE TABLE IF NOT EXISTS reports (
   verified_by_username text, verified_at timestamptz,
   verification_note text NOT NULL DEFAULT '',
   submitted_by_username text NOT NULL, created_at timestamptz NOT NULL DEFAULT now(),
+  CONSTRAINT reports_kind_with_ekskul CHECK (kind IN ('piket','dokumentasi','ekskul') AND (kind <> 'ekskul' OR extract(isodow FROM date)=6)),
   CHECK (kind <> 'dokumentasi' OR division IS NOT NULL),
   CHECK (verification_status <> 'rejected' OR length(trim(verification_note)) > 0)
 );
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT FROM pg_constraint WHERE conrelid='reports'::regclass AND conname='reports_kind_with_ekskul') THEN
+    ALTER TABLE reports DROP CONSTRAINT IF EXISTS reports_kind_check;
+    ALTER TABLE reports ADD CONSTRAINT reports_kind_with_ekskul CHECK (kind IN ('piket','dokumentasi','ekskul') AND (kind <> 'ekskul' OR extract(isodow FROM date)=6));
+  END IF;
+END $$;
 ALTER TABLE reports ADD COLUMN IF NOT EXISTS photo_data bytea;
 ALTER TABLE reports ADD COLUMN IF NOT EXISTS before_photo bytea;
 ALTER TABLE reports ADD COLUMN IF NOT EXISTS after_photo bytea;

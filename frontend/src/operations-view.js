@@ -68,7 +68,7 @@ export function recentActivity(items,audit=false) {
 export function reviewQueue(items) {
   if(!items.length) return empty('Semua laporan di antrean sudah diperiksa.');
   return `<ul class="activity-list queue-list">${items.map(item=>`<li>${tile(item.kind==='piket'?'clipboard-check':'camera',item.kind==='piket'?'mint':'plum',20)}
-    <span><strong>${h(item.caption)}</strong><small>${item.kind==='piket'?'Bukti piket':h(item.division)} · ${shortDate.format(asDate(item.date))}</small></span>
+    <span><strong>${h(item.caption)}</strong><small>${item.kind==='piket'?'Bukti piket':item.kind==='ekskul'?'Ekskul Sabtu':h(item.division)} · ${shortDate.format(asDate(item.date))}</small></span>
     ${btn('Periksa','review:'+item.id,'outline','shield-check')}</li>`).join('')}</ul>`;
 }
 export function operationsBoard(data,insights,period) {

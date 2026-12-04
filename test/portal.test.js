@@ -215,6 +215,32 @@ test('Alur admin, pelihat, foto, dan sinkronisasi ESP32S',async t=>{
   assert.equal(audit.status,200);
   assert.deepEqual(audit.result.map(event=>event.action),['access_revoked','access_revoked','access_granted','attendance_saved','attendance_saved','attendance_saved','fingerprint_linked','report_revision','attendance_saved']);
   assert.ok(audit.result.every(event=>event.actor_username==='admin'));
+  const saturdayEvidence=new FormData();
+  saturdayEvidence.set('date','2026-11-27');
+  for(const key of ['before','after','group']){
+    saturdayEvidence.append(key,new Blob([png],{type:'image/png'}),key+'.png');
+    saturdayEvidence.append(key,new Blob([extraPng],{type:'image/png'}),key+'-2.png');
+  }
+  const postSaturday=()=>call('/attendance-reports',{method:'POST',cookie:admin,body:saturdayEvidence});
+  assert.equal((await postSaturday()).status,400);
+  saturdayEvidence.set('date',today);
+  const readAttendance=()=>call('/attendance?date='+today,{cookie:admin});
+  const beforeEvidence=(await readAttendance()).result;
+  const savedEvidence=await postSaturday();
+  assert.equal(savedEvidence.status,201);
+  const saturdayReports=(await call('/reports?kind=ekskul&date='+today,{cookie:admin})).result;
+  assert.equal(saturdayReports.length,1);
+  assert.equal(saturdayReports[0].id,savedEvidence.result.id);
+  assert.deepEqual(saturdayReports[0].photo_counts,{before:2,after:2,group:2});
+  assert.deepEqual((await call('/reports?kind=ekskul&date=2026-11-21',{cookie:admin})).result,[]);
+  const proof=(await call('/admin/reports/'+savedEvidence.result.id+'/context',{cookie:admin})).result;
+  assert.equal(proof.report.kind,'ekskul');
+  assert.deepEqual(proof.attendance,beforeEvidence);
+  assert.deepEqual(proof.picket,[]);
+  const saturdayPhoto=await call('/reports/'+proof.report.id+'/photo?view=group&position=2',{cookie:admin});
+  assert.equal(saturdayPhoto.status,200);
+  assert.equal((await sharp(Buffer.from(saturdayPhoto.result)).metadata()).width,32);
+  assert.deepEqual((await readAttendance()).result,beforeEvidence);
   t.mock.timers.setTime(Date.parse('2026-11-28T17:00:00Z'));
   assert.equal((await heartbeat()).result.scan_enabled,false);
   t.mock.timers.setTime(Date.parse('2026-12-05T03:00:00Z'));

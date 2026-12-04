@@ -21,7 +21,7 @@ function dataUrl(blob){
     reader.readAsDataURL(blob);
   });
 }
-export async function saveDemoEvidence(user,form,roster){
+export async function saveDemoEvidence(user,form,roster,kind){
   const demoImages={};
   for(const key of ['before','after','group']) demoImages[key]=await Promise.all(form.getAll(key).map(dataUrl));
   const db=await openStore();
@@ -30,8 +30,12 @@ export async function saveDemoEvidence(user,form,roster){
       const tx=db.transaction('reports','readwrite');
       tx.oncomplete=resolve;
       tx.onabort=()=>reject(tx.error||Error('Bukti demo gagal disimpan.'));
-      tx.objectStore('reports').add({id:crypto.randomUUID(),kind:'piket',date:form.get('date'),present_ids:form.get('present_ids').split(',').map(Number),participants:roster.filter(m=>form.get('present_ids').split(',').includes(String(m.member_id))).map(m=>m.full_name).join(', ')||'Tanpa petugas terjadwal',
-        caption:'Bukti piket',created_at:Date.now(),submitted_by_username:user.username,uploader_name:user.name,verification_status:'pending',demoImages});
+      const selected=form.get('present_ids')?.split(',').filter(Boolean)??[];
+      const picket=kind==='piket';
+      tx.objectStore('reports').add({id:crypto.randomUUID(),kind,date:form.get('date'),
+        ...(picket?{present_ids:selected.map(Number),participants:roster.filter(m=>selected.includes(String(m.member_id))).map(m=>m.full_name).join(', ')||'Tanpa petugas terjadwal'}:{}),
+        caption:picket?'Bukti piket':'Bukti kegiatan ekskul',created_at:Date.now(),submitted_by_username:user.username,
+        uploader_name:user.name,verification_status:'pending',demoImages});
     });
   }finally{db.close();}
 }
