@@ -1,6 +1,6 @@
 import { api as request,compress } from './api.js';
 import { badge,btn,evidenceImages,evidenceViews,empty,formatDate,h,icon,roster,memberStudy } from './ui.js';
-import { adminPanel,attendance,attendanceTable,availablePages,dashboard,devicePanel,gallery,home,login,pages,picket,picketAttendance,shell } from './views.js';
+import { adminPanel,attendance,attendanceTable,availablePages,dashboard,devicePanel,gallery,home,login,pages,picket,picketAttendance,picketRecap,shell } from './views.js';
 import { commandLinks,recentActivity,trendChart } from './operations-view.js';
 
 import {demoMembers} from './demo-members.js';
@@ -533,6 +533,15 @@ setInterval(async()=>{
     if(state.page==='absensi' && state.date===overview.today) {
       const date=state.date,items=await api('/attendance?roster=true&date='+date);
       if(state.page==='absensi' && state.date===date && !dialog.open) {state.items=items;drawAttendance();}
+    }
+    if(state.page==='absensipiket' && state.picketDate===overview.today && !state.session.user.owner_demo) {
+      const date=state.picketDate,version=paintVersion;
+      const {roster}=await api('/picket-attendance?date='+date);
+      if(version===paintVersion && state.page==='absensipiket' && state.picketDate===date && !dialog.open &&
+         JSON.stringify(roster)!==JSON.stringify(state.items)) {
+        state.items=roster;
+        $('#picket-recap').innerHTML=picketRecap(roster);
+      }
     }
   } catch(error) {
     try {

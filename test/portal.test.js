@@ -197,7 +197,7 @@ test('Login demo memakai tabel akun yang sama dan tetap terbatas',async t=>{
   assert.equal((await post('/auth/demo-signin',{username:'keliru',password:'demo-private-pass'})).status,401);
   const success=await post('/auth/demo-signin',{username:'uji',password:'demo-private-pass'});
   assert.equal(success.status,200);
-  const cookie=success.headers.getSetCookie()[0].split(';')[0];
+  const cookie=success.headers.getSetCookie().find(value=>value.startsWith('elite_session=')&&!value.startsWith('elite_session=;')).split(';')[0];
   const overview=await fetch(base+'/overview',{headers:{cookie}});
   assert.equal(overview.status,200);
   assert.equal((await fetch(base+'/admin/users',{headers:{cookie}})).status,403);
@@ -219,11 +219,11 @@ test('Pendaftaran langsung aktif tanpa persetujuan, dan status akun ditegakkan d
   assert.equal((await registered.json()).status,'active');
   const login=await call('/auth/signin',account);
   assert.equal(login.status,200);
-  const cookie=login.headers.getSetCookie()[0].split(';')[0];
+  const cookie=login.headers.getSetCookie().find(value=>value.startsWith('elite_session=')&&!value.startsWith('elite_session=;')).split(';')[0];
   assert.equal((await fetch(base+'/overview',{headers:{cookie}})).status,200);
   assert.equal((await fetch(base+'/admin/users',{headers:{cookie}})).status,403);
   assert.equal((await call('/auth/signin',{...account,password:'salah-salah'})).status,401);
-  const adminCookie=(await call('/auth/signin',{username:'admin',password:'local-admin-test'})).headers.getSetCookie()[0].split(';')[0];
+  const adminCookie=(await call('/auth/signin',{username:'admin',password:'local-admin-test'})).headers.getSetCookie().find(value=>value.startsWith('elite_session=')&&!value.startsWith('elite_session=;')).split(';')[0];
   const roster=await (await fetch(base+'/admin/members',{headers:{cookie:adminCookie}})).json();
   assert.equal(roster.some(member=>member.username===account.username),false);
   const approved=await fetch(base+'/admin/users',{method:'POST',headers:{origin:'http://localhost:4173','content-type':'application/json',cookie:adminCookie},body:JSON.stringify({username:account.username,role:'viewer'})});
@@ -247,7 +247,7 @@ test('Fingerprint piket Senin–Jumat tidak bertabrakan dengan absensi ekskul Sa
   t.after(async()=>{await new Promise(resolve=>server.close(resolve));await instance.close();});
   const base='http://127.0.0.1:'+server.address().port+'/api';
   const send=(path,body,headers={})=>fetch(base+path,{method:'POST',headers:{origin:'http://localhost:4173','content-type':'application/json',...headers},body:JSON.stringify(body)});
-  const admin=(await send('/auth/signin',{username:'admin',password:'local-admin-test'})).headers.getSetCookie()[0].split(';')[0];
+  const admin=(await send('/auth/signin',{username:'admin',password:'local-admin-test'})).headers.getSetCookie().find(value=>value.startsWith('elite_session=')&&!value.startsWith('elite_session=;')).split(';')[0];
   const make=async(name,slot)=>(await (await send('/admin/members',{full_name:name,class_name:'XI',division:'Elektronik',fingerprint_id:slot},{cookie:admin})).json()).id;
   const petugas=await make('Petugas Senin',71), lain=await make('Bukan Petugas',72), kedua=await make('Petugas Kedua',73);
   assert.equal((await send('/picket',{day:1,member_id:petugas},{cookie:admin})).status,201);

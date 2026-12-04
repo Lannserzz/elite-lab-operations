@@ -29,6 +29,8 @@ Admin awal masuk langsung dengan kredensial bootstrap. Anggota mendaftar dengan 
 Setelah daftar, simpan kode pemulihan sekali pakai. Gunakan Masuk → Lupa kata sandi untuk mengganti sandi dan menutup sesi lama. Admin dapat membuat kode pengganti selama 15 menit melalui daftar akses setelah memeriksa identitas pemilik akun. Untuk akun demo pemilik, gunakan username terpisah serta kata sandi 8–128 karakter di environment Production Vercel, lalu redeploy.
 
 Piket berlangsung Senin–Jumat dan presensi ekskul berlangsung Sabtu (WIB). Foto baru disimpan di PostgreSQL. Foto unggahan versi lama membutuhkan direktori STORAGE_DIR asalnya.
+Petugas yang slot fingerprint-nya sudah ditautkan dapat memindai jari pada hari jadwal piketnya. Buka **Absensi Piket** pada tanggal hari ini untuk melihat status dan waktu scan. Rekap diperbarui sekitar setiap 12 detik. Foto kegiatan dikirim melalui **Unggah bukti**.
+
 ## Media dan akun setelah pembaruan
 
 Latar Masuk menggunakan foto bersama ELITE. Latar awal memakai potongan tujuh detik dari video demo ekskul, tanpa audio. Gambar cadangan tampil selama pemuatan dan untuk preferensi pengurangan gerak.
