@@ -1,3 +1,4 @@
+import { attendanceCameraMarkup,bindAttendanceCamera } from './attendance-camera.js';
 import { api as request,compress } from './api.js';
 import { badge,btn,evidenceImages,evidenceViews,empty,formatDate,h,icon,roster,memberStudy } from './ui.js';
 import { adminPanel,attendance,attendanceTable,availablePages,dashboard,devicePanel,gallery,home,login,pages,picket,picketAttendance,picketRecap,saturdayScanPanel,shell } from './views.js';
@@ -288,19 +289,21 @@ async function openAction(action,value) {
     const picket=value==='piket';
     const date=picket?state.picketDate:state.date;
     const categories=evidenceViews(value);
+    let cameraFiles;
     showDialog(picket?'Unggah bukti piket':'Unggah bukti ekskul',
       field(picket?'Tanggal piket':'Tanggal ekskul','<input type="date" name="date" readonly value="'+h(date)+'">')+
       (picket?'<fieldset><legend>Petugas yang hadir dalam foto</legend>'+(state.items.length?'':'<small>Belum ada petugas terjadwal. Bukti tetap bisa diunggah.</small>')+state.items.map(m=>'<label><input type="checkbox" name="present" value="'+m.member_id+'"'+(m.status==='present'?' checked':'')+'> '+h(m.full_name)+'</label>').join('')+'<small>Petugas yang belum hadir dicatat tidak hadir.</small></fieldset>':'')+
-      categories.map(([key,label])=>field(label,'<input required multiple type="file" accept="image/*" name="'+key+'">')).join('')+
-      '<p class="hint">Pilih 1–5 foto per kategori. Foto dikompresi otomatis dengan batas 4 MB per kiriman.</p>'+
+      (picket?categories.map(([key,label])=>field(label,'<input required multiple type="file" accept="image/*" name="'+key+'">')).join(''):attendanceCameraMarkup)+
+      '<p class="hint">'+(picket?'Pilih':'Ambil')+' 1–5 foto per kategori. Foto dikompresi otomatis dengan batas 4 MB per kiriman.</p>'+
       '<p class="hint">Diunggah sebagai '+h(state.session.user.name||state.session.user.username)+(state.session.user.owner_demo?'. Bukti demo tersimpan di browser ini.':'.')+'</p>',
       async(values,form)=>{
         const day=new Date(values.date+'T12:00:00Z').getUTCDay();
         if(picket?![1,2,3,4,5].includes(day):day!==6) throw Error(picket?'Pilih hari Senin sampai Jumat.':'Pilih tanggal Sabtu.');
         const ids=new FormData(form).getAll('present');
         if(picket&&state.items.length&&!ids.length)throw Error('Pilih petugas yang hadir.');
-        const groups=categories.map(([key])=>[key,[...form.elements[key].files]]);
-        if(groups.some(([,files])=>files.length<1||files.length>5)) throw Error('Pilih 1–5 foto untuk setiap kategori.');
+        const groups=categories.map(([key])=>[key,picket?[...form.elements[key].files]:cameraFiles(key)]);
+        if(groups.some(([,files])=>files.length<1||files.length>5))
+          throw Error(picket?'Pilih 1–5 foto untuk setiap kategori.':'Ambil 1–5 foto untuk setiap kategori.');
         const maxBytes=Math.floor(4_000_000/groups.reduce((total,[,files])=>total+files.length,0));
         const payload=new FormData();let size=0;
         payload.set('date',values.date);
@@ -315,6 +318,7 @@ async function openAction(action,value) {
         if(state.session.user.owner_demo) await saveDemoEvidence(state.session.user,payload,state.items,value);
         else await api(picket?'/picket-reports':'/attendance-reports','POST',payload);
       },'Kirim bukti');
+    if(!picket) cameraFiles=bindAttendanceCamera(dialog);
     return;
   }
   if(action==='upload') {

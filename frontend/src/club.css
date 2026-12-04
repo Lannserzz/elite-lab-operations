@@ -250,3 +250,10 @@ td small {white-space:normal}
  .guide-grid article+article{border-inline-start:0;border-top:1px solid #d8d2c8}
 }
 @media(prefers-reduced-motion:reduce){.ui-enter{animation:none}}
+
+.attendance-camera video{width:100%;max-height:18rem;background:#101822;border-radius:.65rem;object-fit:contain}
+.attendance-camera-groups{display:grid;grid-template-columns:repeat(auto-fit,minmax(10rem,1fr));gap:.75rem}
+.attendance-camera ul{display:flex;flex-wrap:wrap;gap:.4rem;list-style:none;padding:0;margin:.5rem 0 0}
+.attendance-camera li{width:4.5rem}
+.attendance-camera li img{display:block;width:100%;aspect-ratio:1;object-fit:cover;border-radius:.4rem}
+.attendance-camera li button{background:none;border:0;text-decoration:underline;cursor:pointer;font-size:.8rem}
