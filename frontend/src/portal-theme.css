@@ -190,3 +190,102 @@ tbody tr:hover { background: #fff9f3 }
 @media (prefers-reduced-motion: reduce) {
   .guide-grid article, .ops-metric, .quick-link { transition: none }
 }
+
+/* The lab identity pairs instrument-panel surfaces with the orange ELITE mark. */
+:root {
+  --paper: #f2f3ef;
+  --ink: #191e1d;
+  --line: #d5dad4;
+  --hot: #ff882b;
+  --brand-dark: #141918;
+  --muted: #545e59;
+  --instrument-grid: linear-gradient(#ffffff09 1px, transparent 1px), linear-gradient(90deg, #ffffff09 1px, transparent 1px);
+}
+.layout .sidebar { background: var(--brand-dark); border-color: #303934 }
+.sidebar .brand { padding-bottom: 22px; border-bottom: 1px solid #39413d }
+.sidebar .nav-caption { color: #b1bcb6; font: 600 .7rem var(--font-mono); letter-spacing: .08em; text-transform: uppercase }
+.sidebar nav a { color: #e3eae5; border-radius: 5px }
+.sidebar nav a:hover { background: #303a34; color: white }
+.sidebar nav a[aria-current] { background: #ff882b; border-color: transparent; color: #191e1d }
+.sidebar nav a[aria-current] svg { color: currentColor }
+.sidebar nav a[aria-current]::before { content: none }
+.topbar { border-bottom: 1px solid var(--line); background: #fcfdfa }
+.content { background: var(--paper) }
+.page-head {
+  border: 0; border-bottom: 2px solid var(--ink); border-radius: 0; background: transparent;
+  padding: 12px 0 22px; margin-bottom: 22px;
+}
+.page-head h1, .today-agenda h2, .explore-hero h1 { font-family: var(--font-display); font-weight: 750; line-height: 1; letter-spacing: -.065em }
+.page-head h1 { font-size: clamp(2.25rem,4.2vw,4.1rem) }
+.btn.primary { background: var(--hot); border-color: #eb751e }
+.btn, .panel, .ops-panel, .report, .ops-metric, .quick-link, .week-board, .tabs button { border-radius: 6px }
+.ops-metric { border-top: 3px solid var(--ink) }
+.ops-metric:first-child { border-top-color: #f0781b }
+.ops-metric .metric-data strong { font-variant-numeric: tabular-nums }
+.device-console { background: #18201e; border: 1px solid #323d36 }
+.device-console .device-events { background: #0c1210 }
+#saturday-scan { background: #fff0df; border-color: #e4c7a9 }
+th { background: #eaf0e9 }
+.tabs button[aria-pressed=true], .period-tabs button[aria-pressed=true] { background: #242e28; color: white; border-color: #242e28 }
+.archive-empty { min-height: 245px; display: grid; place-content: center; justify-items: center; text-align: center; gap: 8px; padding: 24px; background: white; border: 1px dashed #acb4ab }
+.archive-empty svg { color: #a74609 }
+.archive-empty h2,.archive-empty p { margin: 0 }
+.public-site { background: var(--paper) }
+.public-nav nav,.explore-actions { display: flex; align-items: center; gap: 20px; font-weight: 650 }
+.club-hero.public-hero, .club-hero.home-robot, .explore-hero {
+  display: grid; position: relative; isolation: isolate; overflow: hidden; align-items: center;
+  grid-template-columns: minmax(0,1fr) minmax(0,.78fr); padding: clamp(20px,3vw,46px);
+  min-height: 300px; border: none; border-radius: 8px; color: white;
+  background: var(--instrument-grid), radial-gradient(ellipse at 86% 85%,#465a46,#19231e 65%); background-size: 24px 24px,24px 24px,auto;
+}
+.club-hero.home-robot::before { content: none }
+.club-hero.public-hero .club-intro,.club-hero.home-robot .club-intro { display: block; padding: 0; z-index: 2 }
+.club-hero .club-intro .club-kicker, .explore-hero .club-kicker { color: #ffaf72; font-size: .76rem }
+.club-hero .club-intro h1,.explore-hero h1 { max-width: none; margin: 16px 0; font-size: clamp(2.65rem,4.65vw,5.6rem); line-height: .98; font-weight: 730; color: white }
+.club-hero .club-intro h1 em,.explore-hero h1 em { color: var(--hot); font-style: normal }
+.club-hero .club-intro .club-lede { color: #dce5de }
+.elite-rover { width: 118%; max-width: none; height: auto; justify-self: center; filter: drop-shadow(4px 14px 8px #07100b66); pointer-events: none }
+.club-intro .explore-link { background: white; color: #1b241e; margin-top: 18px }
+.auth-panel { border-top: 4px solid var(--hot); border-radius: 7px }
+.home-lead { display: grid; grid-template-columns: minmax(0,1.8fr) minmax(220px,.85fr); gap: 14px }
+.today-agenda { background: #ff9b50; color: #251c12; border-radius: 7px; padding: clamp(20px,2.5vw,36px); display: flex; flex-direction: column; align-items: flex-start; gap: 14px }
+.today-agenda time { display: flex; gap: 8px; align-items: center; font: 600 .77rem var(--font-mono) }
+.today-agenda h2 { font-size: clamp(2rem,3vw,3.5rem); margin: 0 }
+.today-agenda p { margin: 0 }
+.today-agenda .btn { margin-top: auto; background: #1b241f; border-color: #1b241f; color: white }
+.today-agenda ul { width: 100% }
+.explore-hero { grid-template-columns: 1fr .8fr; min-height: 340px }
+.explore-hero .elite-rover { width: min(90%,345px) }
+.explore-hero h1 { font-size: clamp(3.9rem,7vw,7rem) }
+.explore-hero p { max-width: 42ch }
+.explore-stories { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 18px }
+.explore-stories figure,.lab-film { margin: 0; border-radius: 8px; overflow: hidden; background: white; border: 1px solid var(--line) }
+.explore-stories figure img,.lab-film video { display: block; width: 100%; aspect-ratio: 16/9; object-fit: cover }
+.explore-stories figcaption,.lab-film h2 { padding: 12px 16px; font-size: 1rem; font-weight: 700; margin: 0 }
+.explore-actions { margin-top: 18px; flex-wrap: wrap }
+.week-board { background: #fff; border-top: 3px solid var(--hot) }
+.week-grid div { border-radius: 3px; background: #edf1eb }
+@media (max-width: 1080px) { .home-lead { grid-template-columns: 1fr } }
+@media (max-width: 760px) {
+  .club-hero.public-hero,.club-hero.home-robot,.explore-hero { grid-template-columns: minmax(0,1.2fr) minmax(0,.8fr); padding: 18px; min-height: 228px }
+  .club-hero .club-intro h1 { font-size: clamp(1.95rem,7vw,3.2rem) }
+  .public-grid .auth-panel { order: -1 }
+  .public-nav nav { gap: 10px }
+  .public-nav img { width: 88px }
+  .explore-stories { grid-template-columns: 1fr }
+  .today-agenda { gap: 11px }
+  .explore-hero h1 { font-size: clamp(2.6rem,9vw,4rem) }
+  .explore-hero .elite-rover { width: 110% }
+}
+.robot-parts { margin-top: 28px }
+.robot-parts h2 { font: 700 clamp(1.5rem,2.6vw,2.25rem)/1.1 var(--font-display); margin: 0 0 12px }
+.parts-grid { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 10px; align-items: start }
+.parts-grid details { border: 1px solid var(--line); border-radius: 6px; background: white }
+.parts-grid summary { cursor: pointer; list-style: none; display: grid; grid-template-columns: 1fr auto; align-items: center; padding: 15px; border-top: 3px solid #ed7b24 }
+.parts-grid summary::-webkit-details-marker { display: none }
+.parts-grid summary strong,.parts-grid summary span { grid-column: 1 }
+.parts-grid summary span { color: var(--muted); font-size: .85rem }
+.parts-grid summary svg { grid-column: 2; grid-row: 1 / span 2 }
+.parts-grid [open] summary svg { transform: rotate(180deg) }
+.parts-grid details p { padding: 0 15px 14px; margin: 0; line-height: 1.6 }
+@media(max-width: 760px){ .parts-grid { grid-template-columns: 1fr } }
