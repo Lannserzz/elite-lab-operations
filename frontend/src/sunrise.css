@@ -1,0 +1,97 @@
+:root {
+  --sun: #ffca24;
+  --orange: #ff931f;
+  --espresso: #382023;
+  --ink: #302126;
+  --paper: #fffdf8;
+  --line: #e8dfd3;
+  --poster-font: "Barlow Condensed", "Arial Narrow", sans-serif;
+}
+body, .public-site, .workspace { background: var(--paper); color: var(--ink) }
+.sidebar, .public-nav { background: white; border-top: 6px solid var(--orange); border-bottom: 1px solid var(--line) }
+.sidebar nav a { color: #483539 }
+.sidebar nav a:hover, .sidebar nav a[aria-current] { color: var(--espresso); background: #fff0b9; border-color: transparent }
+.sidebar nav a[aria-current] svg { color: #94420a }
+.topbar { background: #fffaf0; border-color: var(--line) }
+.public-nav, .public-body { max-width: 1480px }
+.public-nav { max-width: none }
+.public-body { padding-top: 24px }
+.btn.primary { color: white; background: var(--espresso); border-color: var(--espresso); border-radius: 30px }
+.btn.primary:hover { color: white; background: #593236 }
+.btn.outline { color: var(--espresso); background: white; border-color: #d8c9bd; border-radius: 24px }
+.club-hero.club-media {
+  display: grid; grid-template-columns: minmax(0,1.12fr) minmax(0,.88fr);
+  align-items: center; gap: 18px; isolation: isolate; padding: clamp(24px,4.5vw,68px);
+  min-height: 350px; background: var(--orange); color: var(--espresso); border-radius: 22px;
+}
+.club-hero.club-media::before { content: none }
+.club-media .club-intro { display: block; padding: 0; color: var(--espresso) }
+.club-media .club-intro h1, .page-head h1, .field-guide h2, .week-board h2, .club-directory h2 {
+  font-family: var(--poster-font); font-weight: 800; text-transform: uppercase; letter-spacing: -.024em;
+}
+.club-media .club-intro h1 { font-size: clamp(3.6rem,6.5vw,7rem); color: var(--espresso); line-height: .85; margin: 20px 0 }
+.club-media .club-intro h1 em { color: #fff9e8 }
+.club-media .club-kicker,.club-media .club-lede { color: var(--espresso) }
+.club-media .club-kicker i { background: var(--espresso) }
+.club-media .club-lede { max-width: 38ch }
+.club-media .club-dateline { position: absolute; inset: auto 16px 12px auto; color: var(--espresso) }
+.activity-print { position: relative; isolation: isolate; width: 91%; justify-self: center; align-self: center; aspect-ratio: 1.05 }
+.activity-print::before { content: ""; position: absolute; inset: 8% -2% 3% 6%; border-radius: 20px; transform: rotate(9deg); background: var(--sun) }
+.print-photo { position: absolute; inset: 6% 1% 8% 0; overflow: hidden; transform: rotate(-6deg); background: #ffc85b url('/elite-bersama.webp') center/cover; border: 6px solid #fff7de; border-bottom-width: 16px; border-radius: 9px }
+.print-photo img,.print-photo .club-film { width: 100%; height: 100%; object-fit: cover }
+.print-stamp { position: absolute; display: grid; place-items: center; width: 29%; aspect-ratio: 1; border: 3px solid var(--espresso); color: var(--espresso) }
+.print-stamp svg { width: 62%; height: 62% }
+.print-finger { background: #ffd640; border-radius: 50%; left: -12%; bottom: -1%; transform: rotate(-14deg) }
+.print-camera { background: #a7decf; right: -9%; top: -4%; transform: rotate(12deg); border-radius: 24% }
+.public-grid .club-media { grid-template-columns: minmax(0,1.25fr) minmax(0,.75fr); padding: clamp(18px,3vw,48px) }
+.public-grid .club-media h1 { font-size: clamp(3.1rem,5.5vw,6rem) }
+.public-grid .auth-panel { border: 1px solid var(--line); border-radius: 20px; background: white }
+.auth-tabs { background: #fff3c6; border: 0; border-radius: 25px }
+.auth-tabs button { border-radius: 22px; min-height: 40px }
+.auth-tabs [aria-pressed=true] { background: var(--espresso) }
+.auth-panel form>.btn { width: 100%; justify-content: center; margin-top: 6px }
+.auth-panel>.btn { margin: 10px 4px 0 0 }
+.club-directory { background: var(--sun); padding: clamp(17px,3vw,38px); border-radius: 20px }
+.club-directory h2,.week-board h2,.field-guide h2 { font-size: clamp(2rem,3.5vw,3.4rem); line-height: 1 }
+.quick-link { display: grid; grid-template-columns: 1fr auto; align-content: start; gap: 12px; background: #a8ddd1; border: 0; box-shadow: none; color: var(--espresso) }
+.quick-link:nth-child(2) { background: #ffab52 }
+.quick-link:nth-child(3) { background: #ffa287 }
+.quick-link:nth-child(4) { background: #eed7ee }
+.quick-link .ops-icon { grid-column: 1; background: white; color: var(--espresso); width: 44px; height: 44px; border-radius: 50% }
+.quick-link>span:nth-child(2) { grid-row: 2; grid-column: 1/-1 }
+.quick-link>svg { grid-column: 2; grid-row: 1; color: var(--espresso) }
+.quick-link small { color: #503d40 }
+.guide-grid { border: 0; gap: 18px }
+.guide-grid article:nth-child(n) { text-align: center; background: white; border: 1px solid var(--line); border-radius: 16px }
+.guide-grid article>svg { margin: auto; box-sizing: content-box; background: #fff1bc; padding: 14px; border-radius: 50%; color: var(--espresso) }
+.week-board,.page-head { color: var(--espresso); background: #ffd449; border: 0; border-radius: 18px }
+.page-head { min-height: 136px }
+.page-head::after { content: none }
+.page-head h1 { font-size: clamp(2.6rem,4.6vw,4.9rem); line-height: .94 }
+.page-head .eyebrow,.page-head>div>p:last-child { color: #56332b }
+.page-head .eyebrow i { background: #9a450c }
+.page-buttons { display: flex; flex-wrap: wrap; gap: 9px; align-items: center }
+.week-grid div { border-color: #ad7a1a }
+.week-grid div:last-child { color: var(--espresso); border-color: var(--espresso) }
+.panel,.ops-panel,.ops-metric,.report { border-color: var(--line); background-color: white; border-radius: 15px; box-shadow: 0 3px 12px #3a261008 }
+.device-console { background-color: #292327; color: #fffaf1; margin-block: 14px }
+#saturday-scan { margin-top: 14px }
+th { background: #fff3ce }
+.tabs button[aria-pressed=true] { background: var(--espresso); color: white }
+.club-footer { background: #342328; border-color: var(--orange) }
+@media(max-width:760px){
+  .club-hero.club-media,.public-grid .club-media { grid-template-columns: minmax(0,1.35fr) minmax(0,.65fr); gap: 10px; padding: 20px; min-height: 215px }
+  .club-media .club-intro h1,.public-grid .club-media h1 { font-size: clamp(2.45rem,8.6vw,3.8rem); max-width: none; margin: 10px 0 }
+  .club-media .club-intro .club-lede { font-size: .82rem; margin-bottom: 10px }
+  .club-media .club-dateline { position: static; grid-column: 1/-1 }
+  .activity-print { width: 93% }
+  .print-photo { border-width: 3px; border-bottom-width: 7px }
+  .print-stamp { border-width: 2px }
+  .page-buttons { justify-content: flex-start }
+  .page-head { min-height: 0 }
+  .quick-grid { grid-template-columns: repeat(2,minmax(0,1fr)) }
+  .quick-link { padding: 13px; min-width: 0 }
+  .auth-panel input { font-size: 16px }
+  .public-grid .auth-panel { margin-top: -10px; position: relative }
+  .btn, .tabs button { min-height: 44px }
+}
