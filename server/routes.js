@@ -6,6 +6,7 @@ import { z } from 'zod';
 import { admin,fail,token,digest,passwordHash,usernameField } from './auth.js';
 import { first,rows,localDate,weekday } from './db.js';
 import { datedPicket,lockPicketDate } from './picket.js';
+import { saturdaySession } from './saturday-session.js';
 import { recordAdminChange } from './operations.js';
 
 const date=z.iso.date();
@@ -52,7 +53,7 @@ async function encodePhoto(file){
 export function registerRoutes(app,db,cfg) {
   app.get('/api/overview',async(req,res)=>{
     const today=localDate().date;
-    const [summary,device,picket,reports]=await Promise.all([
+    const [summary,device,picket,reports,session]=await Promise.all([
       first(db,`SELECT (SELECT count(*)::int FROM members WHERE is_active) AS members,
         (SELECT count(*)::int FROM attendances a JOIN members m ON m.id=a.member_id WHERE a.date=$1 AND a.status='present' AND m.is_active) AS present,
         (SELECT count(*)::int FROM reports WHERE verification_status='pending') AS pending,
@@ -66,9 +67,26 @@ export function registerRoutes(app,db,cfg) {
         ) log) AS events FROM devices WHERE id=$1`,cfg.device):null,
       datedPicket(db,today),
       rows(db,reportQuery+' ORDER BY date DESC,id DESC LIMIT 3'),
+      req.user.role==='admin'?saturdaySession(db,cfg.device,today):null,
     ]);
     if(req.user.role==='viewer') { delete summary.pending; delete summary.unenrolled; }
-    res.json({today,summary,device:req.user.role==='admin'?device:null,picket,reports});
+    res.json({today,summary,device:req.user.role==='admin'?device:null,picket,reports,
+      ...(req.user.role==='admin'?{saturday_scan:{available:weekday(today)===6,active:Boolean(session),opened_at:session?.opened_at,opened_by:session?.opened_by}}:{}),
+    });
+  });
+  app.put('/api/attendance/session',admin,async(req,res)=>{
+    const {active}=z.object({active:z.boolean()}).parse(req.body);
+    await db.transaction(async tx=>{
+      // Shares the device row lock with fingerprint submissions.
+      await first(tx,'SELECT id FROM devices WHERE id=$1 FOR UPDATE',cfg.device);
+      const {date:today}=localDate();
+      if(weekday(today)!==6) throw fail(400,'Sesi fingerprint ekskul hanya dapat diatur pada hari Sabtu WIB.');
+      if(active){
+        await rows(tx,`INSERT INTO saturday_scan_sessions(device_id,date,session_id,opened_by)
+          VALUES($1,$2,$3,$4) ON CONFLICT(device_id,date) DO NOTHING`,cfg.device,today,randomUUID(),req.user.username);
+      }else await rows(tx,'DELETE FROM saturday_scan_sessions WHERE device_id=$1 AND date=$2',cfg.device,today);
+    });
+    res.json({active});
   });
   app.get('/api/attendance',async(req,res)=>{
     const day=date.parse(req.query.date??localDate().date);

@@ -102,12 +102,26 @@ export function devicePanel(device){
     ${events?'<ul class="device-events">'+events+'</ul>':empty('Menunggu aktivitas dari perangkat.')}
   </section>`;
 }
+export function saturdayScanPanel(session){
+  if(!session) return '';
+  const status=session.active?'Aktif':session.available?'Ditutup':'Khusus Sabtu WIB';
+  const help=session.available
+    ?(session.active?'Fingerprint menerima presensi sampai sesi ditutup atau hari Sabtu berakhir.':'Buka sesi saat kegiatan dimulai agar fingerprint dapat menerima presensi.')
+    :'Kontrol ini tersedia pada hari Sabtu.';
+  const details=session.active&&session.opened_at
+    ?'<p class="hint">Dibuka oleh '+h(session.opened_by)+' · '+h(deviceTime.format(new Date(session.opened_at)))+' WIB</p>':'';
+  return `<section class="panel" id="saturday-scan"><div class="ops-panel-head">
+    <h2>Fingerprint Sabtu</h2>${badge(status)}</div><p>${help}</p>${details}
+    ${session.available?btn(session.active?'Tutup sesi fingerprint':'Buka sesi fingerprint',
+      'saturday-scan:'+(session.active?'close':'open'),session.active?'outline':'primary'):''}
+    </section>`;
+}
 export function dashboard(o,user,queue,insights,period) {
   const isAdmin=user.role==='admin';
   const title=heading('OPERASIONAL','Dashboard',isAdmin?'Ringkasan kehadiran, piket hari ini, dan laporan yang menunggu pemeriksaan.':'Pantau absensi, petugas piket, dan aktivitas anggota.',`<span class="access-badge mono">${icon(isAdmin?'shield-check':'user-round',17)} ${isAdmin?'Admin':'Pelihat'}</span>`);
   const queueSection=isAdmin?`<section class="ops-panel dashboard-queue"><div class="ops-panel-head"><div><h2>Antrean Verifikasi Foto</h2><p>Cocokkan laporan dengan absensi dan jadwal piket.</p></div>${more('Panel Admin','admin')}</div>${reviewQueue(queue)}</section>`:'';
   const device=o.device;
-  const status=isAdmin?devicePanel(device):'';
+  const status=isAdmin?saturdayScanPanel(o.saturday_scan)+devicePanel(device):'';
   return title+metricCards(o,isAdmin)+status+queueSection+operationsBoard(o,insights,period);
 }
 

@@ -17,6 +17,9 @@ static_assert(SENSOR_RX_PIN >= 0 && SENSOR_TX_PIN >= 0 && SENSOR_RX_PIN != SENSO
 HardwareSerial sensorUart(1);
 Adafruit_Fingerprint sensor(&sensorUart);
 String pendingBody;
+String saturdaySessionId;
+unsigned long saturdayPermitAt = 0;
+int lastScanDay = -1;
 bool pendingDiagnostic = false;
 unsigned long scanAt = 0, nextAttempt = 0, nextHeartbeat = 0;
 bool fingerHeld = false;
@@ -40,7 +43,7 @@ String eventId() {
   return String(uuid);
 }
 
-int post(const char* path, const String& json, bool reportResult = false) {
+int post(const char* path, const String& json, bool reportResult = false, String* response = nullptr) {
   if (WiFi.status() != WL_CONNECTED || time(nullptr) < 1700000000) return -1;
   WiFiClientSecure connection;
   connection.setCACert(ROOT_CA);
@@ -51,6 +54,7 @@ int post(const char* path, const String& json, bool reportResult = false) {
   http.addHeader("Content-Type", "application/json");
   http.addHeader("X-Device-Token", DEVICE_TOKEN);
   int status = http.POST(json);
+  if (status == 200 && response) *response = http.getString();
   if (status > 0 && reportResult) {
     if (status == 200) {
       const String body = http.getString();
@@ -127,6 +131,50 @@ void setup() {
 void loop() {
   WifiSetup::tick();
   operatorInput();
+  const time_t utc = time(nullptr);
+  const int day = utc >= 1700000000 ? ((utc + 7 * 3600) / 86400 + 4) % 7 : -1;
+  if (day != lastScanDay) {
+    lastScanDay = day;
+    nextHeartbeat = millis();
+    saturdaySessionId = "";
+    pendingBody = "";
+    if (day == 6) fingerHeld = true;
+  }
+  const bool online = WiFi.status() == WL_CONNECTED;
+  if (day >= 0 && online && deadline(nextHeartbeat)) {
+    const String body = String("{\"device_id\":\"") + DEVICE_ID +
+      "\",\"sensor_ready\":" + (sensorReady ? "true" : "false") + "}";
+    String response;
+    const int status = post("/api/iot/heartbeat", body, false, &response);
+    if (day == 6) {
+      const String field = "\"session_id\":\"";
+      const int start = response.indexOf(field);
+      String session;
+      if (status == 200 && start >= 0) {
+        const int value = start + field.length();
+        if (response.charAt(value + 36) == '"') session = response.substring(value, value + 36);
+      }
+      if (session != saturdaySessionId) {
+        pendingBody = "";
+        fingerHeld = true;
+        Serial.println(session.isEmpty() ? "Sesi fingerprint Sabtu ditutup." : "Sesi fingerprint Sabtu dibuka.");
+      }
+      saturdaySessionId = session;
+      if (!session.isEmpty()) saturdayPermitAt = millis();
+    }
+    Serial.printf("Heartbeat HTTP %d\n", status);
+    nextHeartbeat = millis() + (day == 6 ? 5000 : 30000);
+  }
+  const bool canScan = (day >= 1 && day <= 5) ||
+    (day == 6 && online && !saturdaySessionId.isEmpty() && millis() - saturdayPermitAt <= 12000);
+  if (!canScan) {
+    if (day == 6) {
+      fingerHeld = true;
+      pendingBody = "";
+    }
+    delay(45);
+    return;
+  }
   if (!pendingBody.isEmpty() && millis() - scanAt >= 30000) {
     pendingBody = "";
     Serial.println("Scan kedaluwarsa. Periksa koneksi lalu tempel ulang.");
@@ -136,13 +184,6 @@ void loop() {
                             pendingBody, !pendingDiagnostic);
     if ((status >= 200 && status < 300) || (status >= 400 && status < 500 && status != 408 && status != 425 && status != 429)) pendingBody = "";
     nextAttempt = millis() + 2500;
-  }
-  if (deadline(nextHeartbeat) && WiFi.status() == WL_CONNECTED && time(nullptr) >= 1700000000) {
-    const String body = String("{\"device_id\":\"") + DEVICE_ID +
-      "\",\"sensor_ready\":" + (sensorReady ? "true" : "false") + "}";
-    const int status = post("/api/iot/heartbeat", body);
-    Serial.printf("Heartbeat HTTP %d\n", status);
-    nextHeartbeat = millis() + 30000;
   }
   if (sensorReady && pendingBody.isEmpty()) {
     const uint8_t image = sensor.getImage();
@@ -162,7 +203,8 @@ void loop() {
       else diagnostic = "sensor_error";
 
       pendingDiagnostic = diagnostic != nullptr;
-      const String body = String("{\"device_id\":\"") + DEVICE_ID + "\",\"event_id\":\"" + eventId() + "\"";
+      String body = String("{\"device_id\":\"") + DEVICE_ID + "\",\"event_id\":\"" + eventId() + "\"";
+      if (day == 6) body += ",\"session_id\":\"" + saturdaySessionId + "\"";
       if (pendingDiagnostic) {
         pendingBody = body + ",\"status\":\"" + diagnostic + "\"}";
         Serial.printf("Scan gagal: %s\n", diagnostic);

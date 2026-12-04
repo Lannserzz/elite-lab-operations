@@ -22,4 +22,6 @@ Firmware mengirim heartbeat sekitar 30 detik dengan status sensor, memverifikasi
 - [Daftar profil Arduino Espressif](https://docs.espressif.com/projects/arduino-esp32/en/latest/getting_started.html)
 - [Pustaka Adafruit Fingerprint](https://github.com/adafruit/Adafruit-Fingerprint-Sensor-Library)
 
+Pada Sabtu WIB, buka **Dashboard → Fingerprint Sabtu → Buka sesi fingerprint** saat presensi siap dimulai. ESP32 mengecek status sesi sekitar setiap 5 detik. Tutup sesi setelah kegiatan, atau sesi berakhir saat Sabtu berganti hari. Presensi piket Senin–Jumat memakai jadwal piket biasa.
+
 **Monitor Perangkat** di dashboard Admin menampilkan heartbeat terakhir dan hasil pemindaian, termasuk jari tak dikenali dan kualitas gambar rendah. Gunakan sketch terbaru untuk mengirim diagnostik sensor. Pesan saat perangkat kehilangan jaringan baru bisa dikirim jika koneksi kembali sebelum antrean scan kedaluwarsa.

@@ -2,6 +2,7 @@ import { timingSafeEqual } from 'node:crypto';
 import { z } from 'zod';
 import { first,rows,localDate,weekday } from './db.js';
 import { datedPicket,lockPicketDate } from './picket.js';
+import { saturdaySession,saturdayScanAllowed } from './saturday-session.js';
 import { fail,digest } from './auth.js';
 
 export function iot(app,db,cfg) {
@@ -14,16 +15,25 @@ export function iot(app,db,cfg) {
   app.post('/api/iot/heartbeat',authorize,async(req,res)=>{
     const heartbeat=shape.extend({sensor_ready:z.boolean().optional()}).parse(req.body);
     await rows(db,'UPDATE devices SET last_seen=now(),sensor_ready=$2 WHERE id=$1',cfg.device,heartbeat.sensor_ready??null);
-    res.json({status:'success'});
+    const {date}=localDate();
+    const day=weekday(date);
+    const session=await saturdaySession(db,cfg.device,date);
+    res.json({status:'success',scan_enabled:day!==0&&(day!==6||Boolean(session)),session_id:session?.session_id??null});
   });
   app.post('/api/iot/scan-diagnostic',authorize,async(req,res)=>{
     const event=shape.extend({
-      event_id:z.uuid(),
+      event_id:z.uuid(),session_id:z.uuid().optional(),
       status:z.enum(['unrecognized','poor_image','sensor_error']),
     }).parse(req.body);
-    await rows(db,`INSERT INTO scan_events(device_id,event_id,response)
-      VALUES($1,$2,$3) ON CONFLICT(device_id,event_id) DO NOTHING`,
-      cfg.device,event.event_id,JSON.stringify({status:event.status}));
+    await db.transaction(async tx=>{
+      await first(tx,'SELECT id FROM devices WHERE id=$1 FOR UPDATE',cfg.device);
+      const {date}=localDate();
+      if(weekday(date)===6 && !await saturdayScanAllowed(tx,cfg.device,date,event.session_id))
+        throw fail(403,'Admin belum mengaktifkan sesi fingerprint Sabtu atau sesi sudah berakhir.');
+      await rows(tx,`INSERT INTO scan_events(device_id,event_id,response)
+        VALUES($1,$2,$3) ON CONFLICT(device_id,event_id) DO NOTHING`,
+        cfg.device,event.event_id,JSON.stringify({status:event.status}));
+    });
     res.json({status:'success'});
   });
   // Absensi piket (Senin–Jumat). Hanya menulis picket_attendance dan hanya untuk petugas terjadwal hari itu;
@@ -45,9 +55,12 @@ export function iot(app,db,cfg) {
     return result;
   }
   app.post('/api/iot/fingerprint-attendance',authorize,async(req,res)=>{
-    const scan=shape.extend({fingerprint_id:z.number().int().min(1).max(65535),event_id:z.uuid()}).parse(req.body);
+    const scan=shape.extend({fingerprint_id:z.number().int().min(1).max(65535),event_id:z.uuid(),session_id:z.uuid().optional()}).parse(req.body);
     const result=await db.transaction(async tx=>{
       await rows(tx,'UPDATE devices SET last_seen=now() WHERE id=$1',cfg.device);
+      const { date,time,now }=localDate();
+      if(weekday(date)===6 && !await saturdayScanAllowed(tx,cfg.device,date,scan.session_id))
+        throw fail(403,'Admin belum mengaktifkan sesi fingerprint Sabtu atau sesi sudah berakhir.');
       const stored=await first(tx,'SELECT fingerprint_id,response FROM scan_events WHERE device_id=$1 AND event_id=$2',cfg.device,scan.event_id);
       if (stored) {
         if (stored.fingerprint_id!==scan.fingerprint_id) throw fail(409,'ID transaksi sudah dipakai.');
@@ -59,7 +72,6 @@ export function iot(app,db,cfg) {
         await rows(tx,'INSERT INTO scan_events(device_id,event_id,fingerprint_id,response) VALUES($1,$2,$3,$4)',cfg.device,scan.event_id,scan.fingerprint_id,JSON.stringify(result));
         return result;
       }
-      const { date,time,now }=localDate();
       if(weekday(date)>=1&&weekday(date)<=5) return picketScan(tx,member,date,scan);
       if(weekday(date)!==6){
         const result={status:'closed',name:member.full_name,message:'Presensi tutup pada Minggu WIB.'};

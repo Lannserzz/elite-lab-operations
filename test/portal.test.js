@@ -127,7 +127,18 @@ test('Alur admin, pelihat, foto, dan sinkronisasi ESP32S',async t=>{
   const eventId=randomUUID();
   const scan=(options={})=>call('/iot/fingerprint-attendance',{method:'POST',body:{device_id:'ESP32S-LAB-01',fingerprint_id:99,event_id:eventId,...options.body},headers:options.headers??{'X-Device-Token':'demo-local-device-token'}});
   assert.equal((await scan({headers:{}})).status,401);
-  const firstScan=await scan();
+  const setSession=(active,cookie=admin)=>call('/attendance/session',{method:'PUT',cookie,body:{active}});
+  const heartbeat=()=>call('/iot/heartbeat',{method:'POST',body:{device_id:'ESP32S-LAB-01',sensor_ready:true},headers:{'X-Device-Token':'demo-local-device-token'}});
+  assert.equal((await heartbeat()).result.scan_enabled,false);
+  assert.equal((await scan()).status,403);
+  assert.ok(!(await call('/attendance?date='+today,{cookie:admin})).result.some(row=>row.member_id===memberId));
+  assert.equal((await setSession(true,viewer)).status,403);
+  assert.equal((await setSession(true)).status,200);
+  const open=(await heartbeat()).result;
+  assert.equal(open.scan_enabled,true);
+  assert.ok(open.session_id);
+  assert.equal((await call('/overview',{cookie:admin})).result.saturday_scan.active,true);
+  const firstScan=await scan({body:{session_id:open.session_id}});
   assert.equal(firstScan.status,200);
   assert.equal(firstScan.result.type,'IN');
   assert.deepEqual((await scan()).result,firstScan.result);
@@ -135,7 +146,14 @@ test('Alur admin, pelihat, foto, dan sinkronisasi ESP32S',async t=>{
   assert.equal((await scan({body:{fingerprint_id:98,event_id:randomUUID()}})).status,404);
   const write=await call('/attendance',{method:'PUT',cookie:admin,body:{member_id:memberId,date:today,status:'present',check_in_time:'00:00',check_out_time:null,notes:'Uji input admin'}});
   assert.equal(write.status,200);
-  assert.equal((await scan({body:{event_id:randomUUID()}})).result.type,'OUT');
+  assert.equal((await setSession(false)).status,200);
+  assert.equal((await heartbeat()).result.scan_enabled,false);
+  assert.equal((await scan({body:{event_id:randomUUID(),session_id:open.session_id}})).status,403);
+  assert.equal((await setSession(true)).status,200);
+  const reopened=(await heartbeat()).result.session_id;
+  assert.notEqual(reopened,open.session_id);
+  assert.equal((await scan({body:{event_id:randomUUID(),session_id:open.session_id}})).status,403);
+  assert.equal((await scan({body:{event_id:randomUUID(),session_id:reopened}})).result.type,'OUT');
   assert.equal((await scan({body:{event_id:randomUUID()}})).result.type,'UNCHANGED');
 
   const roster=await call('/attendance?roster=true&date='+today,{cookie:viewer});
@@ -197,6 +215,12 @@ test('Alur admin, pelihat, foto, dan sinkronisasi ESP32S',async t=>{
   assert.equal(audit.status,200);
   assert.deepEqual(audit.result.map(event=>event.action),['access_revoked','access_revoked','access_granted','attendance_saved','attendance_saved','attendance_saved','fingerprint_linked','report_revision','attendance_saved']);
   assert.ok(audit.result.every(event=>event.actor_username==='admin'));
+  t.mock.timers.setTime(Date.parse('2026-11-28T17:00:00Z'));
+  assert.equal((await heartbeat()).result.scan_enabled,false);
+  t.mock.timers.setTime(Date.parse('2026-12-05T03:00:00Z'));
+  assert.equal((await heartbeat()).result.scan_enabled,false);
+  assert.equal((await scan({body:{event_id:randomUUID(),session_id:reopened}})).status,403);
+
 });
 
 test('Login demo memakai tabel akun yang sama dan tetap terbatas',async t=>{
@@ -262,6 +286,8 @@ test('Fingerprint piket Senin–Jumat tidak bertabrakan dengan absensi ekskul Sa
   const admin=(await send('/auth/signin',{username:'admin',password:'local-admin-test'})).headers.getSetCookie().find(value=>value.startsWith('elite_session=')&&!value.startsWith('elite_session=;')).split(';')[0];
   const make=async(name,slot)=>(await (await send('/admin/members',{full_name:name,class_name:'XI',division:'Elektronik',fingerprint_id:slot},{cookie:admin})).json()).id;
   const petugas=await make('Petugas Senin',71), lain=await make('Bukan Petugas',72), kedua=await make('Petugas Kedua',73);
+  const wrongDay=await fetch(base+'/attendance/session',{method:'PUT',headers:{origin:'http://localhost:4173','Content-Type':'application/json',cookie:admin},body:JSON.stringify({active:true})});
+  assert.equal(wrongDay.status,400);
   assert.equal((await send('/picket',{day:1,member_id:petugas},{cookie:admin})).status,201);
   assert.equal((await send('/picket',{day:1,member_id:kedua},{cookie:admin})).status,201);
   const scan=slot=>send('/iot/fingerprint-attendance',{device_id:'ESP32S-LAB-01',fingerprint_id:slot,event_id:randomUUID()},{'X-Device-Token':'demo-local-device-token'});

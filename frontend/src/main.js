@@ -1,6 +1,6 @@
 import { api as request,compress } from './api.js';
 import { badge,btn,evidenceImages,evidenceViews,empty,formatDate,h,icon,roster,memberStudy } from './ui.js';
-import { adminPanel,attendance,attendanceTable,availablePages,dashboard,devicePanel,gallery,home,login,pages,picket,picketAttendance,picketRecap,shell } from './views.js';
+import { adminPanel,attendance,attendanceTable,availablePages,dashboard,devicePanel,gallery,home,login,pages,picket,picketAttendance,picketRecap,saturdayScanPanel,shell } from './views.js';
 import { commandLinks,recentActivity,trendChart } from './operations-view.js';
 
 import {demoMembers} from './demo-members.js';
@@ -217,6 +217,13 @@ function slotField(member){
 }
 async function openAction(action,value) {
   const item=state.items.find(x=>x.id===Number(value));
+  if(action==='saturday-scan' && isAdmin()) {
+    const active=value==='open';
+    await api('/attendance/session','PUT',{active});
+    await paint();
+    notice(active?'Sesi fingerprint Sabtu dibuka.':'Sesi fingerprint Sabtu ditutup.');
+    return;
+  }
   if(action==='invite') {
     showDialog('Aktifkan akun',field('Username terdaftar','<input name="username" type="text" placeholder="anggota" required>')+
       field('Peran','<select name="role"><option value="viewer">Pelihat</option><option value="admin">Admin</option></select>')+
@@ -534,7 +541,10 @@ setInterval(async()=>{
   try {
     await refreshMembers();
     const overview=await api('/overview');
+    const sessionChanged=JSON.stringify(overview.saturday_scan)!==JSON.stringify(state.overview?.saturday_scan);
     state.overview=overview;
+    const sessionPanel=$('#saturday-scan');
+    if(sessionPanel&&sessionChanged&&!busy) sessionPanel.outerHTML=saturdayScanPanel(overview.saturday_scan);
     const rate=overview.summary.members?Math.round(overview.summary.present/overview.summary.members*100):0;
     for (const [key,value] of Object.entries({present:overview.summary.present,members:overview.summary.members,rate,picket:overview.picket.length,pending:overview.summary.pending,reports:overview.reports.length})) {
       const element=document.querySelector('[data-kpi="'+key+'"]');

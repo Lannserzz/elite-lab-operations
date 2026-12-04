@@ -68,6 +68,14 @@ DO $$ BEGIN
   END IF;
 END $$;
 CREATE INDEX IF NOT EXISTS attendance_date ON attendances(date);
+CREATE TABLE IF NOT EXISTS saturday_scan_sessions (
+  device_id text NOT NULL REFERENCES devices(id),
+  date date NOT NULL CHECK (extract(isodow FROM date)=6),
+  session_id uuid NOT NULL,
+  opened_by text NOT NULL,
+  opened_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY(device_id,date)
+);
 CREATE TABLE IF NOT EXISTS scan_events (
   device_id text NOT NULL REFERENCES devices(id),
   event_id uuid NOT NULL, fingerprint_id integer NOT NULL,
