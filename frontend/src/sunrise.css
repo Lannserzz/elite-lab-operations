@@ -262,3 +262,66 @@ th { background: #ffe7d0 }
 
 .club-media .club-kicker { display:flex; align-items:center; flex-wrap:wrap; gap:10px }
 .club-kicker .robot-sticker { width:clamp(35px,4vw,56px); height:auto; flex:none }
+
+/* Comic-print chapter titles, ink rules, and halftone cover stock. */
+:root {
+  --comic-ink:#272019;
+  --comic-stock:#fffaf0;
+  --comic-dots:radial-gradient(circle,#63381428 1px,transparent 1.3px);
+}
+.workspace,.public-site { background:var(--comic-stock) }
+.ink-highlight {
+  color:var(--comic-ink); background:#ffad55; padding:0 .13em .045em;
+  box-decoration-break:clone; -webkit-box-decoration-break:clone;
+  box-shadow:inset 0 -.075em var(--comic-ink);
+}
+.page-head {
+  background:transparent; border:0; border-bottom:2px solid var(--comic-ink);
+  border-radius:0; padding-inline:0; gap:clamp(10px,2vw,26px);
+}
+.page-head h1,.club-directory h2,.field-guide h2,.week-board h2 {
+  font-family:var(--font-sans); font-weight:850; text-transform:uppercase;
+  letter-spacing:-.045em; line-height:1.22;
+}
+.page-head .eyebrow {
+  display:table; color:#fff7e8; background:var(--comic-ink);
+  border-radius:3px; padding:3px 8px; font-size:.66rem; letter-spacing:.1em;
+}
+.page-head .eyebrow i { display:none }
+.club-hero.club-media {
+  background-color:var(--comic-orange); background-image:var(--comic-dots);
+  background-size:7px 7px; border:2px solid var(--comic-ink);
+  border-radius:12px; box-shadow:4px 5px 0 var(--comic-ink);
+}
+.club-media .club-intro h1 em {
+  background:var(--comic-ink); color:var(--comic-stock); padding-inline:.075em;
+}
+.activity-print .print-photo { border-radius:6px; box-shadow:3px 4px 0 var(--comic-ink) }
+.btn.primary,.public-grid .auth-panel,.report { border:2px solid var(--comic-ink); box-shadow:3px 4px 0 var(--comic-ink) }
+.btn.primary { color:var(--comic-ink); background:#ffad55; border-radius:9px }
+.btn.primary:hover { background:#ffc079; color:var(--comic-ink) }
+.public-grid .auth-panel,.report { border-radius:10px }
+.club-directory h2,.field-guide h2,.week-board h2 { text-align:center; margin-bottom:22px }
+.week-board {
+  border:2px solid var(--comic-ink); border-radius:10px; box-shadow:3px 4px 0 var(--comic-ink);
+  background-color:#ffce93; background-image:var(--comic-dots); background-size:8px 8px;
+  padding:clamp(16px,2.6vw,34px);
+}
+.week-board .ink-highlight { background:var(--comic-stock) }
+.week-grid div { border-color:#604122 }
+.dashboard-tasks > section,.public-site .guide-grid article {
+  border:2px solid var(--comic-ink); border-top:5px solid var(--comic-orange);
+  border-radius:9px; box-shadow:3px 4px 0 var(--comic-ink);
+}
+.dashboard-tasks #saturday-scan { border-top:5px solid var(--comic-orange) }
+.ops-metrics { background:#fff0d9; border-block:2px solid var(--comic-ink) }
+.ops-metrics .metric-data strong { font-weight:800; color:var(--comic-ink) }
+.admin-tabs,.duty-book .duty-days { background:#faead3; border-color:#d9bea0 }
+.table-wrap table th { background:#faead3; border-bottom:2px solid var(--comic-ink) }
+#dialog .dialog-head { background:#ffdfb5; border-bottom:2px solid var(--comic-ink) }
+.member-footer,.club-footer { border-top:2px solid var(--comic-ink) }
+@media(max-width:760px) {
+  .page-head { padding-block:14px }
+  .club-directory h2,.field-guide h2,.week-board h2 { margin-bottom:14px }
+  .club-hero.club-media,.week-board,.dashboard-tasks > section { box-shadow:2px 3px 0 var(--comic-ink) }
+}
