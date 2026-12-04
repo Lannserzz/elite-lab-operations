@@ -23,10 +23,7 @@ export function iot(app,db,cfg) {
     const scheduled=await first(tx,'SELECT 1 AS ok FROM picket_schedules WHERE day_of_week=$1 AND member_id=$2',day,member.id);
     if (!scheduled) result={status:'not_scheduled',mode:'piket',name:member.full_name,message:'Bukan jadwal piket hari ini.'};
     else {
-      // Scan pertama pada hari itu membekukan daftar petugas terjadwal sebagai 'absent', sama seperti laporan foto pertama.
-      await rows(tx,`INSERT INTO picket_attendance(date,member_id,full_name,class_name,division,status)
-        SELECT $1,m.id,m.full_name,m.class_name,m.division,'absent' FROM picket_schedules p JOIN members m ON m.id=p.member_id
-        WHERE p.day_of_week=$2 AND m.is_active AND NOT EXISTS (SELECT 1 FROM picket_attendance WHERE date=$1) ON CONFLICT DO NOTHING`,date,day);
+      // Scan hanya menulis baris petugas yang scan. Petugas lain tetap 'belum tercatat' sampai scan atau laporan foto.
       const marked=await first(tx,`INSERT INTO picket_attendance(date,member_id,full_name,class_name,division,status,method,device_id)
         VALUES($1,$2,$3,$4,$5,'present','fingerprint',$6)
         ON CONFLICT(date,member_id) DO UPDATE SET status='present',method='fingerprint',device_id=excluded.device_id,recorded_at=now()

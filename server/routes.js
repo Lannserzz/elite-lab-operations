@@ -20,6 +20,17 @@ const attendanceQuery=`SELECT a.id,a.member_id,a.date::text,a.check_in_time,a.ch
   m.full_name,m.class_name,m.division FROM attendances a JOIN members m ON m.id=a.member_id WHERE a.date=$1 ORDER BY lower(m.division),lower(m.class_name),lower(m.full_name),m.id`;
 const picketQuery=`SELECT p.id,m.id AS member_id,m.full_name,m.class_name,m.division FROM picket_schedules p
   JOIN members m ON m.id=p.member_id WHERE p.day_of_week BETWEEN 1 AND 5 AND p.day_of_week=$1 AND m.is_active ORDER BY lower(m.division),lower(m.class_name),lower(m.full_name),m.id`;
+const capturedQuery='SELECT * FROM picket_attendance WHERE date=$1 ORDER BY lower(division),lower(class_name),lower(full_name),member_id';
+// Daftar petugas satu tanggal. Setelah ada laporan foto daftar dibekukan (salinan saat laporan). Sebelum itu, baris hasil scan
+// digabung dengan jadwal sehingga petugas yang belum scan tampil sebagai belum tercatat, bukan tidak hadir.
+async function picketRoster(q,day){
+  const captured=await rows(q,capturedQuery,day);
+  if(captured.some(item=>item.report_id!==null)) return captured;
+  const seen=new Set(captured.map(item=>item.member_id));
+  const planned=(await rows(q,picketQuery,weekday(day))).filter(item=>!seen.has(item.member_id));
+  const key=item=>[item.division,item.class_name,item.full_name].join('\u0000').toLowerCase();
+  return [...captured,...planned].sort((x,y)=>key(x).localeCompare(key(y))||x.member_id-y.member_id);
+}
 const reportQuery=`SELECT id,kind,date::text,division,caption,verification_status,verification_note,verified_by_username,verified_at,submitted_by_username,uploader_name,participants,created_at,
   '/api/reports/' || id || '/photo' AS photo_url FROM reports`;
 
@@ -104,8 +115,7 @@ export function registerRoutes(app,db,cfg) {
   app.get('/api/picket-attendance',async(req,res)=>{
     const day=date.parse(req.query.date);
     if(weekday(day)<1||weekday(day)>5)throw fail(400,'Pilih hari kerja.');
-    let roster=await rows(db,'SELECT * FROM picket_attendance WHERE date=$1 ORDER BY lower(division),lower(class_name),lower(full_name),member_id',day);
-    if(!roster.length) roster=await rows(db,picketQuery,weekday(day));
+    const roster=await picketRoster(db,day);
     const photos=await rows(db,reportQuery+" WHERE kind='piket' AND date=$1 ORDER BY id DESC",day);
     res.json({roster,photos});
   });
@@ -118,8 +128,7 @@ export function registerRoutes(app,db,cfg) {
     if(files.some(file=>!file)) throw fail(400,'Lengkapi ketiga foto piket.');
     const [before,after,group]=await Promise.all(files.map(encodePhoto));
     const result=await db.transaction(async tx=>{
-      const captured=await rows(tx,'SELECT * FROM picket_attendance WHERE date=$1 ORDER BY lower(division),lower(class_name),lower(full_name),member_id',day);
-      const snapshot=captured.length?captured:await rows(tx,picketQuery,weekday(day));
+      const snapshot=await picketRoster(tx,day);
       // Bukti tetap bisa diunggah Pelihat/Admin walau belum ada petugas terjadwal; bila ada jadwal, minimal satu petugas harus dipilih.
       if(snapshot.length&&!present.length)throw fail(400,'Pilih petugas yang hadir.');
       if(present.some(id=>!snapshot.some(m=>m.member_id===id)))throw fail(400,'Pilih petugas terjadwal.');
@@ -128,7 +137,7 @@ export function registerRoutes(app,db,cfg) {
         participants,picket_snapshot,before_photo,after_photo,photo_data) VALUES ('piket',$1,'Bukti piket',$2,$3,$4,$5,$6::jsonb,$7,$8,$9) RETURNING id`,
         day,randomUUID()+'.webp',req.user.username,req.user.name,participants,JSON.stringify(snapshot),before,after,group);
       for(const m of snapshot){
-        await rows(tx,`INSERT INTO picket_attendance(date,member_id,full_name,class_name,division,status,report_id) VALUES($1,$2,$3,$4,$5,$6,$7) ON CONFLICT(date,member_id) DO UPDATE SET status=excluded.status,report_id=excluded.report_id,recorded_at=now(),method='manual' WHERE picket_attendance.status='absent' AND excluded.status='present'`,day,m.member_id,m.full_name,m.class_name,m.division,present.includes(m.member_id)?'present':'absent',report.id);
+        await rows(tx,`INSERT INTO picket_attendance(date,member_id,full_name,class_name,division,status,report_id) VALUES($1,$2,$3,$4,$5,$6,$7) ON CONFLICT(date,member_id) DO UPDATE SET status=CASE WHEN picket_attendance.status='absent' AND excluded.status='present' THEN 'present' ELSE picket_attendance.status END,method=CASE WHEN picket_attendance.status='absent' AND excluded.status='present' THEN 'manual' ELSE picket_attendance.method END,recorded_at=CASE WHEN picket_attendance.status='absent' AND excluded.status='present' THEN now() ELSE picket_attendance.recorded_at END,report_id=CASE WHEN picket_attendance.status='absent' AND excluded.status='present' THEN excluded.report_id ELSE coalesce(picket_attendance.report_id,excluded.report_id) END`,day,m.member_id,m.full_name,m.class_name,m.division,present.includes(m.member_id)?'present':'absent',report.id);
       }
       return report;
     });
