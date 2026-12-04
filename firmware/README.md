@@ -11,7 +11,7 @@ Contoh Arduino/C++ ada di `elite_fingerprint/elite_fingerprint.ino`. Identitas p
 
 1. Setelah ESP32 menyala, tahan tombol **BOOT** sekitar 4 detik, lalu lepaskan. Tombol ditekan saat perangkat sudah berjalan. Hotspot pengaturan juga terbuka otomatis jika ESP32 gagal tersambung selama sekitar 45 detik.
 2. Dari HP, sambungkan ke Wi-Fi **ELITE-WIFI-…** dengan kata sandi hotspot yang diatur sekali lewat `WIFI_SETUP_PASSWORD`. Pilih tetap tersambung jika HP memberi tahu jaringan itu tidak punya internet.
-3. Buka **http://192.168.4.1**, masukkan nama dan kata sandi Wi-Fi 2,4 GHz yang baru, lalu pilih **Sambungkan dan simpan**. Jika hotspot berpindah kanal saat ESP32 mencoba jaringan baru, sambungkan kembali HP ke hotspot lalu buka alamat itu lagi.
+3. Buka pop-up atau notifikasi **Masuk ke jaringan Wi-Fi** jika HP menampilkannya. Jika tidak muncul, buka **http://192.168.4.1**. Masukkan nama dan kata sandi Wi-Fi 2,4 GHz yang baru, lalu pilih **Sambungkan dan simpan**. Jika hotspot berpindah kanal saat ESP32 mencoba jaringan baru, sambungkan kembali HP ke hotspot lalu buka alamat itu lagi.
 4. ESP32 menyimpan jaringan baru setelah berhasil tersambung. Informasi jaringan disimpan di memori flash sehingga tetap dipakai setelah mati listrik. Hotspot pengaturan menutup otomatis setelah penyimpanan. Jika koneksi baru gagal, ESP32 mencoba kembali pengaturan sebelumnya.
 5. Periksa **Monitor Perangkat** di dashboard Admin. Status Online memastikan jaringan baru juga bisa menjangkau portal HTTPS melalui internet.
 

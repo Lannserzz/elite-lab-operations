@@ -1,5 +1,6 @@
 #pragma once
 
+#include <DNSServer.h>
 #include <Preferences.h>
 #include <WebServer.h>
 #include <WiFi.h>
@@ -17,6 +18,7 @@ constexpr unsigned long successMs = 10000;
 constexpr unsigned long idleMs = 600000;
 const IPAddress portalIp(192, 168, 4, 1);
 WebServer portal(portalIp, 80);
+DNSServer captiveDns;
 Preferences preferences;
 
 struct Credentials {
@@ -62,13 +64,25 @@ void render() {
   reply(200, page.c_str());
 }
 
-bool localRequest() {
+bool localRequest(bool userActivity = true) {
   if (portal.client().localIP() != portalIp) {
     reply(403, "Buka halaman melalui hotspot pengaturan ESP32.");
     return false;
   }
-  lastRequest = millis();
+  if (userActivity) lastRequest = millis();
   return true;
+}
+
+bool portalHost() {
+  const String host = portal.hostHeader();
+  return host == "192.168.4.1" || host == "192.168.4.1:80";
+}
+
+void redirectToPortal() {
+  if (!localRequest(false)) return;
+  portal.sendHeader("Location", "http://192.168.4.1/");
+  portal.sendHeader("Cache-Control", "no-store");
+  portal.send(302, "text/plain", "");
 }
 
 void start() {
@@ -77,7 +91,7 @@ void start() {
   char name[24];
   snprintf(name, sizeof(name), "ELITE-WIFI-%06llX",
            static_cast<unsigned long long>(ESP.getEfuseMac() & 0xFFFFFF));
-  if (!WiFi.softAPConfig(portalIp, portalIp, IPAddress(255, 255, 255, 0)) ||
+  if (!WiFi.softAPConfig(portalIp, portalIp, IPAddress(255, 255, 255, 0), IPAddress(192, 168, 4, 2), portalIp) ||
       !WiFi.softAP(name, WIFI_SETUP_PASSWORD, 1, false, 2)) {
     WiFi.mode(WIFI_STA);
     disconnectedSince = millis();
@@ -92,11 +106,14 @@ void start() {
   active = true;
   message = "";
   lastRequest = millis();
+  captiveDns.setTTL(5);
+  if (!captiveDns.start(53, "*", portalIp)) Serial.println("DNS portal gagal; gunakan alamat IP pengaturan.");
   portal.begin();
   Serial.printf("Pengaturan Wi-Fi aktif: %s, http://192.168.4.1\n", name);
 }
 
 void stop() {
+  captiveDns.stop();
   portal.stop();
   WiFi.softAPdisconnect(true);
   WiFi.mode(WIFI_STA);
@@ -119,10 +136,17 @@ void begin() {
   connect(current, true);
   disconnectedSince = millis();
 
-  portal.on("/", HTTP_GET, [] { if (localRequest()) render(); });
+  portal.on("/", HTTP_GET, [] {
+    if (!portalHost()) { redirectToPortal(); return; }
+    if (localRequest()) render();
+  });
+  portal.onNotFound([] {
+    if (portal.method() == HTTP_GET || portal.method() == HTTP_HEAD) redirectToPortal();
+    else reply(404, "Halaman tidak ditemukan.");
+  });
   portal.on("/wifi", HTTP_POST, [] {
     if (!localRequest()) return;
-    if (portal.arg("nonce") != nonce) { reply(403, "Muat ulang halaman pengaturan."); return; }
+    if (!portalHost() || portal.arg("nonce") != nonce) { reply(403, "Muat ulang halaman pengaturan."); return; }
     if (testing || saved) { render(); return; }
     const String ssid = portal.arg("ssid");
     const String password = portal.arg("password");
