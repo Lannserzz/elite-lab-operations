@@ -193,3 +193,8 @@ BEGIN
       WHERE m.user_id=u.id AND NOT u.owner_demo AND (u.invited_by IS NOT NULL OR u.status='pending');
   END IF;
 END $source$;
+
+-- Absensi piket lewat fingerprint: baris kehadiran dapat dibuat oleh scan sebelum ada laporan foto.
+ALTER TABLE picket_attendance ALTER COLUMN report_id DROP NOT NULL;
+ALTER TABLE picket_attendance ADD COLUMN IF NOT EXISTS method text NOT NULL DEFAULT 'manual' CHECK (method IN ('manual','fingerprint'));
+ALTER TABLE picket_attendance ADD COLUMN IF NOT EXISTS device_id text REFERENCES devices(id);
