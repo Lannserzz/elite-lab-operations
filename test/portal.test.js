@@ -249,8 +249,9 @@ test('Fingerprint piket Senin–Jumat tidak bertabrakan dengan absensi ekskul Sa
   const send=(path,body,headers={})=>fetch(base+path,{method:'POST',headers:{origin:'http://localhost:4173','content-type':'application/json',...headers},body:JSON.stringify(body)});
   const admin=(await send('/auth/signin',{username:'admin',password:'local-admin-test'})).headers.getSetCookie()[0].split(';')[0];
   const make=async(name,slot)=>(await (await send('/admin/members',{full_name:name,class_name:'XI',division:'Elektronik',fingerprint_id:slot},{cookie:admin})).json()).id;
-  const petugas=await make('Petugas Senin',71), lain=await make('Bukan Petugas',72);
+  const petugas=await make('Petugas Senin',71), lain=await make('Bukan Petugas',72), kedua=await make('Petugas Kedua',73);
   assert.equal((await send('/picket',{day:1,member_id:petugas},{cookie:admin})).status,201);
+  assert.equal((await send('/picket',{day:1,member_id:kedua},{cookie:admin})).status,201);
   const scan=slot=>send('/iot/fingerprint-attendance',{device_id:'ESP32S-LAB-01',fingerprint_id:slot,event_id:randomUUID()},{'X-Device-Token':'demo-local-device-token'});
   const first=await (await scan(71)).json();
   assert.deepEqual([first.mode,first.type],['piket','IN']);
@@ -260,6 +261,7 @@ test('Fingerprint piket Senin–Jumat tidak bertabrakan dengan absensi ekskul Sa
   const row=roster.find(m=>m.member_id===petugas);
   assert.deepEqual([row.status,row.method],['present','fingerprint']);
   assert.equal(roster.some(m=>m.member_id===lain),false);
+  assert.equal(roster.find(m=>m.member_id===kedua).status,undefined);
   const ekskul=await (await fetch(base+'/attendance?date=2026-11-30',{headers:{cookie:admin}})).json();
   assert.equal(JSON.stringify(ekskul).includes('Petugas Senin'),false);
 });
