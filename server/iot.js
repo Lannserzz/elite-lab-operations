@@ -1,6 +1,7 @@
 import { timingSafeEqual } from 'node:crypto';
 import { z } from 'zod';
 import { first,rows,localDate,weekday } from './db.js';
+import { datedPicket,lockPicketDate } from './picket.js';
 import { fail,digest } from './auth.js';
 
 export function iot(app,db,cfg) {
@@ -28,9 +29,9 @@ export function iot(app,db,cfg) {
   // Absensi piket (Senin–Jumat). Hanya menulis picket_attendance dan hanya untuk petugas terjadwal hari itu;
   // absensi ekskul (Sabtu) tetap menulis attendances. Hari menentukan jalur, sehingga satu scan tidak pernah tercatat di keduanya.
   async function picketScan(tx,member,date,scan) {
-    const day=weekday(date);
+    await lockPicketDate(tx,date);
     let result;
-    const scheduled=await first(tx,'SELECT 1 AS ok FROM picket_schedules WHERE day_of_week=$1 AND member_id=$2',day,member.id);
+    const [scheduled]=await datedPicket(tx,date,member.id);
     if (!scheduled) result={status:'not_scheduled',mode:'piket',name:member.full_name,message:'Bukan jadwal piket hari ini.'};
     else {
       // Scan hanya menulis baris petugas yang scan. Petugas lain tetap 'belum tercatat' sampai scan atau laporan foto.
@@ -52,7 +53,7 @@ export function iot(app,db,cfg) {
         if (stored.fingerprint_id!==scan.fingerprint_id) throw fail(409,'ID transaksi sudah dipakai.');
         return stored.response;
       }
-      const member=await first(tx,'SELECT id,full_name,class_name,division FROM members WHERE is_active AND fingerprint_device=$1 AND fingerprint_id=$2 FOR UPDATE',cfg.device,scan.fingerprint_id);
+      const member=await first(tx,'SELECT id,full_name,class_name,division FROM members WHERE is_active AND fingerprint_device=$1 AND fingerprint_id=$2 FOR NO KEY UPDATE',cfg.device,scan.fingerprint_id);
       if (!member){
         const result={status:'unknown',message:'ID sidik jari belum ditautkan.'};
         await rows(tx,'INSERT INTO scan_events(device_id,event_id,fingerprint_id,response) VALUES($1,$2,$3,$4)',cfg.device,scan.event_id,scan.fingerprint_id,JSON.stringify(result));

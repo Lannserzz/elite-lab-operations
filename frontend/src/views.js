@@ -119,19 +119,20 @@ export function attendance(state,items,isAdmin) {
   return heading('PRESENSI','Absensi Anggota','Periksa kehadiran ekskul setiap Sabtu dan lihat catatan masuk atau pulang.',isAdmin?btn('Catat kehadiran','attendance','primary','plus'):'')+
   `<section class="panel"><div class="filter"><label>Tanggal <input id="attendance-date" type="date" value="${state.date}"></label><label>Cari anggota <input id="attendance-search" type="search" placeholder="Nama, kelas, atau jurusan" aria-label="Cari anggota" value="${h(state.attendanceSearch)}"></label><label>Status <select id="attendance-status"><option value="">Semua status</option><option value="present">Hadir</option><option value="absent">Tidak hadir</option><option value="unmarked">Belum tercatat</option><option value="excused">Izin</option><option value="competition">Dispensasi</option></select></label><span id="attendance-count" class="mono"></span></div><div id="attendance-list">${attendanceTable(items,isAdmin)}</div></section>`;
 }
-export function picket(state,items,isAdmin) {
-  return heading('ELITE','Jadwal Piket','Pembagian petugas rutin setiap hari kerja.')+
+export function picket(state,items,isAdmin,canAdjust) {
+  return heading('ELITE','Jadwal Piket','Pembagian petugas rutin setiap hari kerja.',
+    isAdmin&&canAdjust?btn('Atur petugas sementara','picket-temporary','primary','calendar-days'):'')+
   `<section class="panel"><div class="tabs" aria-label="Hari piket">${days.map((day,i)=>`<button data-action="day:${i+1}" aria-pressed="${state.day===i+1}">${day}</button>`).join('')}</div>
-    ${section('Petugas hari '+days[state.day-1],items.length+' anggota terjadwal',isAdmin?btn('Tambah petugas','picket-add','outline','plus'):'')}
+    ${section('Petugas hari '+days[state.day-1],items.length+' anggota terjadwal',isAdmin?btn('Tambah petugas rutin','picket-add','outline','plus'):'')}
     ${isAdmin&&items.length?'<ul class="roster editable">'+items.map(x=>`<li><span class="avatar">${h(initials(x.full_name))}</span><span><strong>${h(x.full_name)}</strong><small>${h(memberStudy(x))}</small></span>${btn('Hapus','picket-remove:'+x.id,'outline')}</li>`).join('')+'</ul>':roster(items)}</section>`;
 }
 const moreReports=items=>items.length>=24?`<div class="more-report">${btn('Muat laporan lainnya','more','outline')}</div>`:'';
 export function picketRecap(items){
   const n=items.filter(m=>m.status==='present').length;
   return section('Rekap petugas',n+' hadir · '+items.filter(m=>m.status==='absent').length+' tidak hadir · '+items.filter(m=>!m.status).length+' belum dicatat')+
-    (items.length?'<ul class="roster">'+items.map(m=>'<li><span><strong>'+h(m.full_name)+'</strong><small>'+h(memberStudy(m))+'</small></span>'+badge(m.status||'unmarked')+(m.method==='fingerprint'?' <small>Fingerprint</small>':'')+' <small>'+ (m.recorded_at?new Date(m.recorded_at).toLocaleTimeString('id-ID',{timeZone:'Asia/Jakarta',hour:'2-digit',minute:'2-digit'})+' WIB':'')+'</small></li>').join('')+'</ul>':empty('Belum ada petugas untuk tanggal ini.'));
+    (items.length?'<ul class="roster">'+items.map(m=>'<li><span><strong>'+h(m.full_name)+'</strong><small>'+h(memberStudy(m))+'</small></span>'+badge(m.status||'unmarked')+(m.temporary?' <small>Sementara</small>':'')+(m.method==='fingerprint'?' <small>Fingerprint</small>':'')+' <small>'+ (m.recorded_at?new Date(m.recorded_at).toLocaleTimeString('id-ID',{timeZone:'Asia/Jakarta',hour:'2-digit',minute:'2-digit'})+' WIB':'')+'</small></li>').join('')+'</ul>':empty('Belum ada petugas untuk tanggal ini.'));
 }
-export function picketAttendance(date,items,photos,admin){
+export function picketAttendance(date,items,photos,admin,adjustments,canAdjust){
   const day=new Date(date+'T12:00:00Z'),monday=new Date(day);
   monday.setUTCDate(day.getUTCDate()-day.getUTCDay()+1);
   const tabs=days.map((label,i)=>{
@@ -140,9 +141,19 @@ export function picketAttendance(date,items,photos,admin){
     return '<button data-action="picketDate:'+iso+'" aria-pressed="'+(iso===date)+'">'+label+' '+target.getUTCDate()+'</button>';
   }).join('');
   const canUpload=day.getUTCDay()>=1&&day.getUTCDay()<=5;
-  return heading('PIKET','Absensi Piket',formatDate(date,true),canUpload?btn('Unggah bukti','upload:piket','primary','camera'):'')+
+  const canManage=admin&&canAdjust;
+  const changes=adjustments.length?section('Perubahan jadwal','')+`<ul class="roster">${adjustments.map(change=>{
+    const details=change.from_date
+      ?formatDate(change.from_date,true)+' → '+formatDate(change.to_date,true)
+      :'Petugas tambahan · '+formatDate(change.to_date,true);
+    return `<li><span><strong>${h(change.full_name)}</strong><small>${h(details)}</small></span>
+      ${canManage?btn('Batalkan','picket-adjustment-remove:'+change.id,'outline'):''}</li>`;
+  }).join('')}</ul>`:'';
+  return heading('PIKET','Absensi Piket',formatDate(date,true),
+    (canManage?btn('Atur petugas sementara','picket-temporary','outline','calendar-days'):'')+
+    (canUpload?btn('Unggah bukti','upload:piket','primary','camera'):''))+
     '<section class="panel"><label>Pilih tanggal <input type="date" id="picket-date" value="'+date+'"></label><div class="tabs">'+tabs+'</div>'+
-    '<div id="picket-recap">'+picketRecap(items)+'</div>'+
+    changes+'<div id="picket-recap">'+picketRecap(items)+'</div>'+
     '</section>'+section('Bukti kegiatan','Foto sebelum, sesudah, dan foto bersama petugas.',canUpload?btn('Tambah foto bukti','upload:piket','primary','camera'):'')+reports(photos,admin);
 }
 export function gallery(items,isAdmin) {

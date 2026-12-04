@@ -282,6 +282,32 @@ test('Fingerprint piket Senin–Jumat tidak bertabrakan dengan absensi ekskul Sa
   assert.deepEqual([row.status,row.method],['present','fingerprint']);
   assert.equal(roster.some(m=>m.member_id===lain),false);
   assert.equal(roster.find(m=>m.member_id===kedua).status,undefined);
+  const monday='2026-11-30',tuesday='2026-12-01';
+  const adjust=(item,cookie=admin)=>send('/picket-adjustments',item,{cookie});
+  const temporary={member_id:lain,from_date:null,to_date:monday};
+  assert.equal((await adjust(temporary,viewer)).status,403);
+  const extra=await adjust(temporary);
+  assert.equal(extra.status,201);
+  const cancel=adjustmentId=>fetch(base+'/picket-adjustments/'+adjustmentId,{
+    method:'DELETE',headers:{origin:'http://localhost:4173',cookie:admin}});
+  assert.equal((await cancel((await extra.json()).id)).status,204);
+  assert.equal((await (await scan(72)).json()).status,'not_scheduled');
+  assert.equal((await adjust(temporary)).status,201);
+  assert.equal((await (await scan(72)).json()).type,'IN');
+
+  const move={member_id:kedua,from_date:monday,to_date:tuesday};
+  assert.equal((await adjust({...move,to_date:'2026-12-05'})).status,400);
+  assert.equal((await adjust(move)).status,201);
+  assert.equal((await adjust(move)).status,409);
+  assert.equal((await (await scan(73)).json()).status,'not_scheduled');
+  const recap=async date=>(await fetch(base+'/picket-attendance?date='+date,{headers:{cookie:admin}})).json();
+  assert.ok(!(await recap(monday)).roster.some(row=>row.member_id===kedua));
+  const newDay=await recap(tuesday);
+  assert.ok(newDay.roster.some(row=>row.member_id===kedua&&row.temporary));
+  assert.ok((await recap('2026-12-07')).roster.some(row=>row.member_id===kedua));
+  t.mock.timers.setTime(Date.parse(tuesday+'T03:00:00Z'));
+  assert.equal((await (await scan(73)).json()).type,'IN');
+  assert.equal((await cancel(newDay.adjustments[0].id)).status,409);
   const ekskul=await (await fetch(base+'/attendance?date=2026-11-30',{headers:{cookie:admin}})).json();
   assert.equal(JSON.stringify(ekskul).includes('Petugas Senin'),false);
 });

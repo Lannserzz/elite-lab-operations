@@ -5,6 +5,7 @@ import sharp from 'sharp';
 import { z } from 'zod';
 import { admin,fail,token,digest,passwordHash,usernameField } from './auth.js';
 import { first,rows,localDate,weekday } from './db.js';
+import { datedPicket,lockPicketDate } from './picket.js';
 import { recordAdminChange } from './operations.js';
 
 const date=z.iso.date();
@@ -20,14 +21,16 @@ const attendanceQuery=`SELECT a.id,a.member_id,a.date::text,a.check_in_time,a.ch
   m.full_name,m.class_name,m.division FROM attendances a JOIN members m ON m.id=a.member_id WHERE a.date=$1 ORDER BY lower(m.division),lower(m.class_name),lower(m.full_name),m.id`;
 const picketQuery=`SELECT p.id,m.id AS member_id,m.full_name,m.class_name,m.division FROM picket_schedules p
   JOIN members m ON m.id=p.member_id WHERE p.day_of_week BETWEEN 1 AND 5 AND p.day_of_week=$1 AND m.is_active ORDER BY lower(m.division),lower(m.class_name),lower(m.full_name),m.id`;
-const capturedQuery='SELECT * FROM picket_attendance WHERE date=$1 ORDER BY lower(division),lower(class_name),lower(full_name),member_id';
+const capturedQuery=`SELECT a.*,adjustment.id IS NOT NULL AS temporary FROM picket_attendance a
+  LEFT JOIN picket_adjustments adjustment ON adjustment.member_id=a.member_id AND adjustment.to_date=a.date
+  WHERE a.date=$1 ORDER BY lower(a.division),lower(a.class_name),lower(a.full_name),a.member_id`;
 // Daftar petugas satu tanggal. Setelah ada laporan foto daftar dibekukan (salinan saat laporan). Sebelum itu, baris hasil scan
 // digabung dengan jadwal sehingga petugas yang belum scan tampil sebagai belum tercatat, bukan tidak hadir.
 async function picketRoster(q,day){
   const captured=await rows(q,capturedQuery,day);
   if(captured.some(item=>item.report_id!==null)) return captured;
   const seen=new Set(captured.map(item=>item.member_id));
-  const planned=(await rows(q,picketQuery,weekday(day))).filter(item=>!seen.has(item.member_id));
+  const planned=(await datedPicket(q,day)).filter(item=>!seen.has(item.member_id));
   const key=item=>[item.division,item.class_name,item.full_name].join('\u0000').toLowerCase();
   return [...captured,...planned].sort((x,y)=>key(x).localeCompare(key(y))||x.member_id-y.member_id);
 }
@@ -58,7 +61,7 @@ export function registerRoutes(app,db,cfg) {
                  response->>'status' AS status,response->>'type' AS type
           FROM scan_events WHERE device_id=devices.id ORDER BY created_at DESC,event_id DESC LIMIT 20
         ) log) AS events FROM devices WHERE id=$1`,cfg.device):null,
-      rows(db,picketQuery,weekday(today)),
+      datedPicket(db,today),
       rows(db,reportQuery+' ORDER BY date DESC,id DESC LIMIT 3'),
     ]);
     if(req.user.role==='viewer') { delete summary.pending; delete summary.unenrolled; }
@@ -100,6 +103,45 @@ export function registerRoutes(app,db,cfg) {
     await rows(db,'DELETE FROM picket_schedules WHERE id=$1',id.parse(req.params.id));
     res.sendStatus(204);
   });
+  async function checkPicketAdjustment(tx,item) {
+    const dates=[item.from_date,item.to_date].filter(Boolean).sort();
+    for(const day of dates) await lockPicketDate(tx,day);
+    if(await first(tx,`SELECT 1 FROM reports WHERE kind='piket' AND before_photo IS NOT NULL AND date=ANY($1::date[])
+      UNION ALL SELECT 1 FROM picket_attendance WHERE member_id=$2 AND date=ANY($1::date[]) LIMIT 1`,dates,item.member_id)){
+      throw fail(409,'Jadwal tidak dapat diubah setelah presensi anggota atau laporan foto tercatat.');
+    }
+  }
+  app.post('/api/picket-adjustments',admin,async(req,res)=>{
+    const item=z.object({member_id:id,from_date:date.nullable(),to_date:date}).parse(req.body);
+    const dates=[item.from_date,item.to_date].filter(Boolean);
+    if(dates.some(day=>weekday(day)<1||weekday(day)>5)) throw fail(400,'Pilih tanggal Senin sampai Jumat.');
+    if(item.from_date===item.to_date) throw fail(400,'Tanggal asal dan tujuan harus berbeda.');
+    const result=await db.transaction(async tx=>{
+      if(!await first(tx,'SELECT id FROM members WHERE id=$1 AND is_active FOR NO KEY UPDATE',item.member_id))
+        throw fail(404,'Anggota aktif tidak ditemukan.');
+      await checkPicketAdjustment(tx,item);
+      if(await first(tx,'SELECT id FROM picket_adjustments WHERE member_id=$1 AND (from_date=ANY($2::date[]) OR to_date=ANY($2::date[]))',item.member_id,dates))
+        throw fail(409,'Anggota sudah punya perubahan jadwal pada tanggal tersebut.');
+      if(item.from_date&&!(await datedPicket(tx,item.from_date,item.member_id)).length)
+        throw fail(400,'Anggota tidak memiliki jadwal pada tanggal asal.');
+      if((await datedPicket(tx,item.to_date,item.member_id)).length)
+        throw fail(409,'Anggota sudah terjadwal pada tanggal tujuan.');
+      return first(tx,'INSERT INTO picket_adjustments(member_id,from_date,to_date) VALUES($1,$2,$3) RETURNING id',
+        item.member_id,item.from_date,item.to_date);
+    });
+    res.status(201).json(result);
+  });
+  app.delete('/api/picket-adjustments/:id',admin,async(req,res)=>{
+    const adjustmentId=id.parse(req.params.id);
+    await db.transaction(async tx=>{
+      const item=await first(tx,'SELECT member_id,from_date::text,to_date::text FROM picket_adjustments WHERE id=$1',adjustmentId);
+      if(!item) return;
+      await first(tx,'SELECT id FROM members WHERE id=$1 FOR NO KEY UPDATE',item.member_id);
+      await checkPicketAdjustment(tx,item);
+      await rows(tx,'DELETE FROM picket_adjustments WHERE id=$1',adjustmentId);
+    });
+    res.sendStatus(204);
+  });
   app.get('/api/reports',async(req,res)=>{
     const query=z.object({kind:kind.optional(),pending:z.enum(['true']).optional(),before:id.optional()}).parse(req.query);
     if(query.pending && req.user.role!=='admin') throw fail(403,'Antrean khusus admin.');
@@ -123,7 +165,10 @@ export function registerRoutes(app,db,cfg) {
     if(weekday(day)<1||weekday(day)>5)throw fail(400,'Pilih hari kerja.');
     const roster=await picketRoster(db,day);
     const photos=await rows(db,reportQuery+" WHERE kind='piket' AND date=$1 ORDER BY id DESC",day);
-    res.json({roster,photos});
+    const adjustments=await rows(db,`SELECT a.id,a.from_date::text,a.to_date::text,m.full_name
+      FROM picket_adjustments a JOIN members m ON m.id=a.member_id
+      WHERE a.from_date=$1 OR a.to_date=$1 ORDER BY lower(m.full_name),a.id`,day);
+    res.json({roster,photos,adjustments});
   });
   const evidence=multer({limits:{files:3,fileSize:4_000_000,fields:2,fieldSize:2048}});
   app.post('/api/picket-reports',evidence.fields(['before','after','group'].map(name=>({name,maxCount:1}))),async(req,res)=>{
@@ -134,6 +179,7 @@ export function registerRoutes(app,db,cfg) {
     if(files.some(file=>!file)) throw fail(400,'Lengkapi ketiga foto piket.');
     const [before,after,group]=await Promise.all(files.map(encodePhoto));
     const result=await db.transaction(async tx=>{
+      await lockPicketDate(tx,day);
       const snapshot=await picketRoster(tx,day);
       // Bukti tetap bisa diunggah Pelihat/Admin walau belum ada petugas terjadwal; bila ada jadwal, minimal satu petugas harus dipilih.
       if(snapshot.length&&!present.length)throw fail(400,'Pilih petugas yang hadir.');
@@ -156,7 +202,7 @@ export function registerRoutes(app,db,cfg) {
     const output=await encodePhoto(req.file);
     const key=randomUUID()+'.webp';
     const result=await db.transaction(async tx=>{
-        const snapshot=item.kind==='piket'?JSON.stringify(await rows(tx,picketQuery,weekday(item.date))):null;
+        const snapshot=item.kind==='piket'?JSON.stringify(await datedPicket(tx,item.date)):null;
         return first(tx,`INSERT INTO reports(kind,date,division,caption,photo_key,submitted_by_username,picket_snapshot,photo_data)
           VALUES ($1,$2,$3,$4,$5,$6,$7::jsonb,$8) RETURNING id`,item.kind,item.date,item.division??null,item.caption,key,req.user.username,snapshot,output);
       });
@@ -166,7 +212,7 @@ export function registerRoutes(app,db,cfg) {
     const report=await first(db,reportQuery+' WHERE id=$1',id.parse(req.params.id));
     if(!report) throw fail(404,'Laporan tidak ditemukan.');
     const [attendance,snapshot]=await Promise.all([report.kind==='piket'?rows(db,'SELECT full_name,class_name,division,member_id,status FROM picket_attendance WHERE date=$1 ORDER BY lower(division),lower(class_name),lower(full_name),member_id',report.date):rows(db,attendanceQuery,report.date),first(db,'SELECT picket_snapshot FROM reports WHERE id=$1',report.id)]);
-    const picket=snapshot?.picket_snapshot??await rows(db,picketQuery,weekday(report.date));
+    const picket=snapshot?.picket_snapshot??await datedPicket(db,report.date);
     const planned = new Set(picket.map(item=>item.member_id));
     const comparison=report.kind==='piket'?attendance.filter(item=>planned.has(item.member_id)):attendance.filter(item=>item.division===report.division);
     res.json({report,attendance:comparison,allAttendance:attendance,picket});

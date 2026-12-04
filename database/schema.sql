@@ -84,6 +84,18 @@ CREATE TABLE IF NOT EXISTS picket_schedules (
   member_id integer NOT NULL REFERENCES members(id),
   UNIQUE(day_of_week,member_id)
 );
+CREATE TABLE IF NOT EXISTS picket_adjustments (
+  id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  member_id integer NOT NULL REFERENCES members(id),
+  from_date date CHECK (extract(isodow FROM from_date) BETWEEN 1 AND 5),
+  to_date date NOT NULL CHECK (extract(isodow FROM to_date) BETWEEN 1 AND 5),
+  CHECK (from_date IS NULL OR from_date <> to_date),
+  UNIQUE(member_id,from_date),
+  UNIQUE(member_id,to_date)
+);
+CREATE INDEX IF NOT EXISTS picket_adjustments_from ON picket_adjustments(from_date);
+CREATE INDEX IF NOT EXISTS picket_adjustments_to ON picket_adjustments(to_date);
+
 CREATE TABLE IF NOT EXISTS reports (
   id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   kind text NOT NULL CHECK (kind IN ('piket','dokumentasi')),

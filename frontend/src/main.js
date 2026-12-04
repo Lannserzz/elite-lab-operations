@@ -117,7 +117,7 @@ async function paint({replace=false,append=false,direction=null}={}) {
   }
   if(page==='piket'){
     items=await api('/picket?day='+day);
-    output=picket(state,items,admin);
+    output=picket(state,items,admin,!state.session.user.owner_demo);
   }
   if(page==='absensipiket'){
     if(!state.picketDate){
@@ -131,7 +131,7 @@ async function paint({replace=false,append=false,direction=null}={}) {
       photos=(await demoEvidence(state.session.user.username)).filter(r=>r.date===state.picketDate);
       if(photos.some(r=>r.present_ids))items=items.map(m=>({...m,status:photos.some(r=>r.present_ids?.includes(m.member_id))?'present':'absent',recorded_at:photos[0].created_at}));
     }
-    output=picketAttendance(state.picketDate,items,photos,admin);
+    output=picketAttendance(state.picketDate,items,photos,admin,daily.adjustments||[],!state.session.user.owner_demo);
   }
   if(page==='dokumentasi'||(page==='admin'&&tab==='queue')) {
     const cursor=append&&state.photos.length?'&before='+state.photos.at(-1).id:'';
@@ -241,6 +241,25 @@ async function openAction(action,value) {
   if(action==='picket-add') {
     const members=await api('/admin/members'),day=state.day;
     showDialog('Tambah petugas piket',field('Anggota',memberSelect(members)),persist('/picket','POST',x=>({day,member_id:Number(x.member_id)})));
+  }
+  if(action==='picket-temporary') {
+    const members=await api('/admin/members');
+    const today=new Date(currentDate()+'T12:00:00Z');
+    today.setUTCDate(today.getUTCDate()+(state.day-today.getUTCDay()+7)%7);
+    const target=state.page==='absensipiket'?state.picketDate:today.toISOString().slice(0,10);
+    showDialog('Atur petugas sementara',field('Anggota',memberSelect(members))+
+      field('Tanggal piket baru','<input type="date" name="to_date" required value="'+h(target)+'">')+
+      field('Tanggal asal (isi jika memindahkan jadwal)','<input type="date" name="from_date">')+
+      '<p class="hint">Kosongkan tanggal asal untuk menambah petugas pada satu hari. Jika diisi, anggota dipindahkan dari tanggal asal ke tanggal baru. Jadwal rutin tetap berlaku pada pekan berikutnya.</p>',
+      async values=>{
+        await api('/picket-adjustments','POST',{member_id:Number(values.member_id),from_date:values.from_date||null,to_date:values.to_date});
+        state.picketDate=values.to_date;
+        if(state.page==='piket') location.hash='/absensipiket';
+      });
+  }
+  if(action==='picket-adjustment-remove' && /^\d+$/.test(value)) {
+    showDialog('Batalkan perubahan jadwal','<p>Kembalikan jadwal untuk tanggal yang terkait?</p>',
+      persist('/picket-adjustments/'+value,'DELETE',()=>null),'Batalkan perubahan');
   }
   if(action==='attendance') {
     const members=await api('/admin/members');
