@@ -2,7 +2,7 @@ import { runSerialEnrollment } from './serial-enrollment.js';
 import { attendanceCameraMarkup,bindAttendanceCamera } from './attendance-camera.js';
 import { api as request,compress } from './api.js';
 import { badge,btn,evidenceImages,evidenceViews,empty,formatDate,h,icon,roster,memberStudy } from './ui.js';
-import { adminPanel,attendance,attendanceTable,availablePages,dashboard,devicePanel,explore,gallery,home,login,pages,picket,picketAttendance,picketRecap,saturdayScanPanel,shell } from './views.js';
+import { adminPanel,attendance,attendanceTable,availablePages,dashboard,devicePanel,gallery,home,login,pages,picket,picketAttendance,picketRecap,saturdayScanPanel,shell } from './views.js';
 import { commandLinks,recentActivity,trendChart } from './operations-view.js';
 
 import {demoMembers} from './demo-members.js';
@@ -108,7 +108,6 @@ async function paint({replace=false,append=false,direction=null}={}) {
   state.day ||= weekdayNow >= 1 && weekdayNow <= 5 ? weekdayNow : 1;
   const day=state.day;
   let output,items,photos,canLoadMore;
-  if(page==='jelajahi') output=explore(true);
   if(page==='beranda') output=home(overview,admin);
   if(page==='dashboard') {
     const queue=admin?(await api('/reports?pending=true')).slice(0,4):[];
@@ -179,11 +178,7 @@ function drawAttendance() {
 }
 async function navigate(first=false) {
   const next=currentPage();
-  if(!state.session?.user){
-    if(state.session) renderPublicRoute();
-    return;
-  }
-  if(state.page===next&&!first) return;
+  if(!state.session?.user || (state.page===next&&!first)) return;
 
 
   state.page=next;
@@ -425,16 +420,6 @@ function syncTimes() {
 function showRecovery(code,temporary=false){
   showDialog('Kode pemulihan', '<p>'+(temporary?'Sampaikan kode secara privat setelah identitas pemilik akun diperiksa. Berlaku 15 menit.':'Simpan kode sekali pakai ini di tempat pribadi untuk memulihkan akunmu.')+'</p><label>Kode pemulihan<input readonly value="'+h(code)+'" style="width:100%" /></label>'+btn('Sudah disimpan','close','primary'));
 }
-function renderPublicRoute(){
-  if(location.hash==='#/jelajahi'){
-    root.innerHTML=explore();
-    window.scrollTo(0,0);
-  }else{
-    if(!$('#account-form')) renderAccount('signin');
-    if(location.hash==='#akun'||location.hash==='#kegiatan') document.getElementById(location.hash.slice(1))?.scrollIntoView();
-    else if(location.hash==='#/beranda') window.scrollTo(0,0);
-  }
-}
 function renderAccount(mode) {
   root.innerHTML=login(state.session.demo,mode,state.session.approval);
   startBackgroundVideo();
@@ -467,7 +452,7 @@ root.addEventListener('submit',async event=>{
 });
 async function getSession(boot=false) {
   state.session=await api('/session');
-  if(!state.session.user) {state.page='';renderAccount('signin');renderPublicRoute();return;}
+  if(!state.session.user) {state.page='';renderAccount('signup');return;}
   if(boot) {
     state.page=currentPage();
     await paint({replace:true});
@@ -681,6 +666,6 @@ getSession(true).catch(()=>{
     return;
   }
   state.session={user:null,demo:false};
-  renderAccount('signin');
+  renderAccount('signup');
   notice('Koneksi ke layanan anggota sedang terganggu.',true);
 });
