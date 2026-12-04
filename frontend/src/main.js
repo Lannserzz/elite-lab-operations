@@ -257,13 +257,13 @@ async function openAction(action,value) {
   if(action==='upload' && value==='piket'){
     showDialog('Unggah bukti piket',
       field('Tanggal piket','<input type="date" name="date" readonly value="'+state.picketDate+'">')+
-      '<fieldset><legend>Petugas yang hadir dalam foto</legend>'+state.items.map(m=>'<label><input type="checkbox" name="present" value="'+m.member_id+'"> '+h(m.full_name)+'</label>').join('')+'<small>Petugas yang belum hadir dicatat tidak hadir.</small></fieldset>'+
+      '<fieldset><legend>Petugas yang hadir dalam foto</legend>'+(state.items.length?'':'<small>Belum ada petugas terjadwal. Bukti tetap bisa diunggah.</small>')+state.items.map(m=>'<label><input type="checkbox" name="present" value="'+m.member_id+'"'+(m.status==='present'?' checked':'')+'> '+h(m.full_name)+'</label>').join('')+'<small>Petugas yang belum hadir dicatat tidak hadir.</small></fieldset>'+
       evidenceViews.map(([key,label])=>field(label,'<input required type="file" accept="image/*" name="'+key+'">')).join('')+
       '<p class="hint">Diunggah sebagai '+h(state.session.user.name||state.session.user.username)+(state.session.user.owner_demo?'. Bukti demo tersimpan di browser ini.':'.')+'</p>',
       async(values,form)=>{
         if(![1,2,3,4,5].includes(new Date(values.date+'T12:00:00Z').getUTCDay())) throw Error('Pilih hari Senin sampai Jumat.');
         const ids=new FormData(form).getAll('present');
-        if(!ids.length)throw Error('Pilih petugas yang hadir.');
+        if(state.items.length&&!ids.length)throw Error('Pilih petugas yang hadir.');
         const payload=new FormData();let size=0;
         payload.set('date',values.date);payload.set('present_ids',ids.join(','));
         for(const [key] of evidenceViews){
