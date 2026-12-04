@@ -55,16 +55,28 @@ test('Alur admin, pelihat, foto, dan sinkronisasi ESP32S',async t=>{
   const scheduled=(await call('/picket?day=5',{cookie:viewer})).result;
   evidence.set('present_ids',String(scheduled[0].member_id));
   for(const key of ['before','after','group']) evidence.set(key,new Blob([png],{type:'image/png'}),key+'.png');
+  const extraPng=await sharp({create:{width:32,height:24,channels:3,background:'#2266EE'}}).png().toBuffer();
+  for(const key of ['before','after','group']) evidence.append(key,new Blob([extraPng],{type:'image/png'}),key+'-2.png');
   const submission=await call('/picket-reports',{method:'POST',cookie:viewer,body:evidence});
   assert.equal(submission.status,201);
   const record=(await call('/admin/reports/'+submission.result.id+'/context',{cookie:admin})).result.report;
   assert.equal(record.participants,scheduled[0].full_name);
   assert.equal(record.submitted_by_username,'viewer');
+  assert.deepEqual(record.photo_counts,{before:2,after:2,group:2});
   for(const key of ['before','after','group']){
     const image=await call('/reports/'+record.id+'/photo?view='+key,{cookie:viewer});
     assert.equal(Buffer.from(image.result).subarray(8,12).toString(),'WEBP');
+    const extra=await call('/reports/'+record.id+'/photo?view='+key+'&position=2',{cookie:viewer});
+    assert.equal(extra.status,200);
+    assert.equal((await sharp(Buffer.from(extra.result)).metadata()).width,32);
   }
+  assert.equal((await call('/reports/'+record.id+'/photo?view=group&position=2')).status,401);
+  assert.equal((await call('/reports/'+record.id+'/photo?view=group&position=3',{cookie:viewer})).status,404);
+  for(let i=0;i<4;i++) evidence.append('group',new Blob([png],{type:'image/png'}),'too-many.png');
+  assert.equal((await call('/picket-reports',{method:'POST',cookie:viewer,body:evidence})).status,400);
   const daily=(await call('/picket-attendance?date=2026-11-27',{cookie:viewer})).result;
+  assert.equal(daily.photos.length,1);
+  assert.deepEqual(daily.photos[0].photo_counts,{before:2,after:2,group:2});
   assert.ok(daily.roster.find(m=>m.member_id===scheduled[0].member_id && m.status==='present' && m.recorded_at));
   assert.ok(daily.roster.some(m=>m.status==='absent'));
   assert.equal((await call('/picket-attendance?date=2026-11-28',{cookie:viewer})).status,400);

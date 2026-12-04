@@ -277,17 +277,23 @@ async function openAction(action,value) {
     showDialog('Unggah bukti piket',
       field('Tanggal piket','<input type="date" name="date" readonly value="'+state.picketDate+'">')+
       '<fieldset><legend>Petugas yang hadir dalam foto</legend>'+(state.items.length?'':'<small>Belum ada petugas terjadwal. Bukti tetap bisa diunggah.</small>')+state.items.map(m=>'<label><input type="checkbox" name="present" value="'+m.member_id+'"'+(m.status==='present'?' checked':'')+'> '+h(m.full_name)+'</label>').join('')+'<small>Petugas yang belum hadir dicatat tidak hadir.</small></fieldset>'+
-      evidenceViews.map(([key,label])=>field(label,'<input required type="file" accept="image/*" name="'+key+'">')).join('')+
+      evidenceViews.map(([key,label])=>field(label,'<input required multiple type="file" accept="image/*" name="'+key+'">')).join('')+
+      '<p class="hint">Pilih 1–5 foto per kategori. Foto dikompresi otomatis dengan batas 4 MB per kiriman.</p>'+
       '<p class="hint">Diunggah sebagai '+h(state.session.user.name||state.session.user.username)+(state.session.user.owner_demo?'. Bukti demo tersimpan di browser ini.':'.')+'</p>',
       async(values,form)=>{
         if(![1,2,3,4,5].includes(new Date(values.date+'T12:00:00Z').getUTCDay())) throw Error('Pilih hari Senin sampai Jumat.');
         const ids=new FormData(form).getAll('present');
         if(state.items.length&&!ids.length)throw Error('Pilih petugas yang hadir.');
+        const groups=evidenceViews.map(([key])=>[key,[...form.elements[key].files]]);
+        if(groups.some(([,files])=>files.length<1||files.length>5)) throw Error('Pilih 1–5 foto untuk setiap kategori.');
+        const maxBytes=Math.floor(4_000_000/groups.reduce((total,[,files])=>total+files.length,0));
         const payload=new FormData();let size=0;
         payload.set('date',values.date);payload.set('present_ids',ids.join(','));
-        for(const [key] of evidenceViews){
-          const image=await compress(form.elements[key].files[0]);size+=image.size;
-          payload.set(key,image,'piket.webp');
+        for(const [key,files] of groups){
+          for(const file of files){
+            const image=await compress(file,maxBytes);size+=image.size;
+            payload.append(key,image,file.name);
+          }
         }
         if(size>4_000_000) throw Error('Total foto terlalu besar. Pilih foto berukuran lebih kecil.');
         if(state.session.user.owner_demo) await saveDemoEvidence(state.session.user,payload,state.items);

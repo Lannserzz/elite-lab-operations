@@ -117,6 +117,13 @@ ALTER TABLE reports ADD COLUMN IF NOT EXISTS after_photo bytea;
 ALTER TABLE reports ADD COLUMN IF NOT EXISTS participants text;
 ALTER TABLE reports ADD COLUMN IF NOT EXISTS uploader_name text;
 ALTER TABLE reports ADD COLUMN IF NOT EXISTS picket_snapshot jsonb;
+CREATE TABLE IF NOT EXISTS picket_report_photos (
+  report_id integer NOT NULL REFERENCES reports(id) ON DELETE CASCADE,
+  category text NOT NULL CHECK (category IN ('before','after','group')),
+  position integer NOT NULL CHECK (position BETWEEN 2 AND 5),
+  photo_data bytea NOT NULL,
+  PRIMARY KEY(report_id,category,position)
+);
 CREATE TABLE IF NOT EXISTS admin_changes (
   id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   actor_id integer NOT NULL REFERENCES users(id),

@@ -35,7 +35,10 @@ async function picketRoster(q,day){
   return [...captured,...planned].sort((x,y)=>key(x).localeCompare(key(y))||x.member_id-y.member_id);
 }
 const reportQuery=`SELECT id,kind,date::text,division,caption,verification_status,verification_note,verified_by_username,verified_at,submitted_by_username,uploader_name,participants,created_at,
-  '/api/reports/' || id || '/photo' AS photo_url FROM reports`;
+  '/api/reports/' || id || '/photo' AS photo_url,
+  (SELECT jsonb_object_agg(extra.category,extra.total) FROM (
+    SELECT category,1+count(*)::int AS total FROM picket_report_photos WHERE report_id=reports.id GROUP BY category
+  ) extra) AS photo_counts FROM reports`;
 
 async function encodePhoto(file){
     try {
@@ -151,8 +154,15 @@ export function registerRoutes(app,db,cfg) {
   });
   app.get('/api/reports/:id/photo',async(req,res,next)=>{
     const view=z.enum(['group','before','after']).parse(req.query.view??'group');
+    const position=z.coerce.number().int().min(1).max(5).parse(req.query.position??1);
+    const reportId=id.parse(req.params.id);
+    if(position>1){
+      const extra=await first(db,'SELECT photo_data FROM picket_report_photos WHERE report_id=$1 AND category=$2 AND position=$3',reportId,view,position);
+      if(!extra) throw fail(404,'Foto tidak ditemukan.');
+      return res.type('image/webp').send(Buffer.from(extra.photo_data));
+    }
     const column={before:'before_photo',after:'after_photo',group:'photo_data'}[view];
-    const report=await first(db,'SELECT kind,photo_key,demo_asset,'+column+' AS photo_data FROM reports WHERE id=$1',id.parse(req.params.id));
+    const report=await first(db,'SELECT kind,photo_key,demo_asset,'+column+' AS photo_data FROM reports WHERE id=$1',reportId);
     if(!report) throw fail(404,'Foto tidak ditemukan.');
     if(report.photo_data) return res.type('image/webp').send(Buffer.from(report.photo_data));
     if(view!=='group') throw fail(404,'Foto tidak ditemukan.');
@@ -170,14 +180,24 @@ export function registerRoutes(app,db,cfg) {
       WHERE a.from_date=$1 OR a.to_date=$1 ORDER BY lower(m.full_name),a.id`,day);
     res.json({roster,photos,adjustments});
   });
-  const evidence=multer({limits:{files:3,fileSize:4_000_000,fields:2,fieldSize:2048}});
-  app.post('/api/picket-reports',evidence.fields(['before','after','group'].map(name=>({name,maxCount:1}))),async(req,res)=>{
+  const categories=['before','after','group'];
+  const maxPhotos=5;
+  const evidence=multer({limits:{files:categories.length*maxPhotos,fileSize:4_000_000,fields:2,fieldSize:2048}});
+  app.post('/api/picket-reports',evidence.fields(categories.map(name=>({name,maxCount:maxPhotos}))),async(req,res)=>{
     const day=date.parse(req.body.date);
     const present=z.array(id).max(300).parse(String(req.body.present_ids??'').split(',').filter(Boolean));
     if(![1,2,3,4,5].includes(weekday(day))) throw fail(400,'Piket berlangsung Senin sampai Jumat.');
-    const files=['before','after','group'].map(name=>req.files?.[name]?.[0]);
-    if(files.some(file=>!file)) throw fail(400,'Lengkapi ketiga foto piket.');
-    const [before,after,group]=await Promise.all(files.map(encodePhoto));
+    const groups=categories.map(category=>req.files?.[category]??[]);
+    if(groups.some(files=>!files.length)) throw fail(400,'Pilih minimal satu foto untuk setiap kategori.');
+    if(groups.flat().reduce((total,file)=>total+file.size,0)>4_000_000)
+      throw fail(400,'Total foto dalam satu kiriman maksimal 4 MB.');
+    const photos=[];
+    for(const files of groups){
+      const encoded=[];
+      for(const file of files) encoded.push(await encodePhoto(file));
+      photos.push(encoded);
+    }
+    const [[before],[after],[group]]=photos;
     const result=await db.transaction(async tx=>{
       await lockPicketDate(tx,day);
       const snapshot=await picketRoster(tx,day);
@@ -188,6 +208,12 @@ export function registerRoutes(app,db,cfg) {
       const report=await first(tx,`INSERT INTO reports(kind,date,caption,photo_key,submitted_by_username,uploader_name,
         participants,picket_snapshot,before_photo,after_photo,photo_data) VALUES ('piket',$1,'Bukti piket',$2,$3,$4,$5,$6::jsonb,$7,$8,$9) RETURNING id`,
         day,randomUUID()+'.webp',req.user.username,req.user.name,participants,JSON.stringify(snapshot),before,after,group);
+      for(const [index,category] of categories.entries()){
+        for(const [offset,photo] of photos[index].slice(1).entries()){
+          await rows(tx,'INSERT INTO picket_report_photos(report_id,category,position,photo_data) VALUES($1,$2,$3,$4)',
+            report.id,category,offset+2,photo);
+        }
+      }
       for(const m of snapshot){
         await rows(tx,`INSERT INTO picket_attendance(date,member_id,full_name,class_name,division,status,report_id) VALUES($1,$2,$3,$4,$5,$6,$7) ON CONFLICT(date,member_id) DO UPDATE SET status=CASE WHEN picket_attendance.status='absent' AND excluded.status='present' THEN 'present' ELSE picket_attendance.status END,method=CASE WHEN picket_attendance.status='absent' AND excluded.status='present' THEN 'manual' ELSE picket_attendance.method END,recorded_at=CASE WHEN picket_attendance.status='absent' AND excluded.status='present' THEN now() ELSE picket_attendance.recorded_at END,report_id=CASE WHEN picket_attendance.status='absent' AND excluded.status='present' THEN excluded.report_id ELSE coalesce(picket_attendance.report_id,excluded.report_id) END`,day,m.member_id,m.full_name,m.class_name,m.division,present.includes(m.member_id)?'present':'absent',report.id);
       }

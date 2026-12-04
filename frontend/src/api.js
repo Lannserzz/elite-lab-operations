@@ -9,7 +9,7 @@ export async function api(path,method='GET',body) {
   if(!response.ok) throw new Error(data.error || data.message || 'Permintaan gagal.');
   return data;
 }
-export async function compress(file) {
+export async function compress(file,maxBytes=Infinity) {
   if (file.size>25*1024*1024) throw new Error('Ukuran foto sumber maksimal 25 MB.');
   let bitmap;
   try { bitmap=await createImageBitmap(file,{imageOrientation:'from-image'}); }
@@ -18,14 +18,18 @@ export async function compress(file) {
     throw new Error('Foto tidak dapat dibuka. Coba JPEG, PNG, atau WebP.');
   }
   try {
-    const scale=Math.min(1,1600/Math.max(bitmap.width,bitmap.height));
+    let scale=Math.min(1,1600/Math.max(bitmap.width,bitmap.height));
     const canvas=document.createElement('canvas');
-    canvas.width=Math.max(1,Math.round(bitmap.width*scale));
-    canvas.height=Math.max(1,Math.round(bitmap.height*scale));
     const context=canvas.getContext('2d',{alpha:false});
-    context.drawImage(bitmap,0,0,canvas.width,canvas.height);
-    const result=await new Promise(resolve=>canvas.toBlob(resolve,'image/webp',.8));
-    if(!result) throw new Error('Foto gagal dikompresi.');
-    return result;
+    for(const quality of [.8,.72,.64,.56]){
+      canvas.width=Math.max(1,Math.round(bitmap.width*scale));
+      canvas.height=Math.max(1,Math.round(bitmap.height*scale));
+      context.drawImage(bitmap,0,0,canvas.width,canvas.height);
+      const result=await new Promise(resolve=>canvas.toBlob(resolve,'image/webp',quality));
+      if(!result) throw new Error('Foto gagal dikompresi.');
+      if(result.size<=maxBytes) return result;
+      scale*=.75;
+    }
+    throw new Error('Foto terlalu besar setelah dikompresi. Pilih foto yang lebih kecil.');
   } finally { bitmap.close(); }
 }

@@ -24,8 +24,14 @@ export function roster(items) {
 export const evidenceViews=[['before','Sebelum'],['after','Sesudah'],['group','Foto bersama']];
 export function evidenceImages(r){
   return '<div class="evidence-strip">'+evidenceViews.map(([key,label])=>{
-    const url=r.demoImages?.[key]||r.photo_url+'?view='+key;
-    return '<figure><a href="'+h(url)+'" data-evidence><img loading="lazy" src="'+h(url)+'" alt="'+label+'"></a><figcaption>'+label+'</figcaption></figure>';
+    const local=r.demoImages?.[key];
+    const urls=local?(Array.isArray(local)?local:[local]):Array.from({length:r.photo_counts?.[key]||1},
+      (_,index)=>r.photo_url+'?view='+key+(index?'&position='+(index+1):''));
+    return '<figure><figcaption>'+label+(urls.length>1?' · '+urls.length+' foto':'')+'</figcaption>'+
+      urls.map((url,index)=>{
+        const caption=label+(urls.length>1?' '+(index+1):'');
+        return '<a href="'+h(url)+'" data-evidence><img loading="lazy" src="'+h(url)+'" alt="'+h(caption)+'"></a>';
+      }).join('')+'</figure>';
   }).join('')+'</div>';
 }
 export function reports(items,isAdmin=false) {

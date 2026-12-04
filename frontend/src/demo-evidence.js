@@ -23,14 +23,14 @@ function dataUrl(blob){
 }
 export async function saveDemoEvidence(user,form,roster){
   const demoImages={};
-  for(const key of ['before','after','group']) demoImages[key]=await dataUrl(form.get(key));
+  for(const key of ['before','after','group']) demoImages[key]=await Promise.all(form.getAll(key).map(dataUrl));
   const db=await openStore();
   try{
     await new Promise((resolve,reject)=>{
       const tx=db.transaction('reports','readwrite');
       tx.oncomplete=resolve;
       tx.onabort=()=>reject(tx.error||Error('Bukti demo gagal disimpan.'));
-      tx.objectStore('reports').add({id:crypto.randomUUID(),kind:'piket',date:form.get('date'),present_ids:form.get('present_ids').split(',').map(Number),participants:roster.filter(m=>form.get('present_ids').split(',').includes(String(m.member_id))).map(m=>m.full_name).join(', '),
+      tx.objectStore('reports').add({id:crypto.randomUUID(),kind:'piket',date:form.get('date'),present_ids:form.get('present_ids').split(',').map(Number),participants:roster.filter(m=>form.get('present_ids').split(',').includes(String(m.member_id))).map(m=>m.full_name).join(', ')||'Tanpa petugas terjadwal',
         caption:'Bukti piket',created_at:Date.now(),submitted_by_username:user.username,uploader_name:user.name,verification_status:'pending',demoImages});
     });
   }finally{db.close();}

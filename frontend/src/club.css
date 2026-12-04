@@ -199,7 +199,8 @@ td small {white-space:normal}
 .evidence-strip figure{min-width:0;margin:0}
 .evidence-strip a{display:block;border-radius:.6rem;overflow:hidden}
 .evidence-strip img{display:block;width:100%;aspect-ratio:1;object-fit:cover}
-.evidence-strip figcaption{margin-top:.3rem;font-size:.78rem;font-weight:650}
+.evidence-strip a + a{margin-top:.35rem}
+.evidence-strip figcaption{margin-bottom:.3rem;font-size:.78rem;font-weight:650}
 .report-body{overflow-wrap:anywhere}
 @media(max-width:760px){
  .topbar{padding-inline:clamp(8px,2.5vw,16px);gap:6px}
