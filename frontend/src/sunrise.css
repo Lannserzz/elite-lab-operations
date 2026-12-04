@@ -201,7 +201,6 @@ th { background: #ffe7d0 }
 /* Ink contours and two chart fills keep the illustrations and data legible. */
 :root { --comic-ink:#40291e; --comic-cream:#fff6e4; --comic-orange:#f68a2b }
 .robot-sticker { display:block; width:58px; height:auto; object-fit:contain; flex:none }
-.activity-print>.robot-sticker { position:absolute; inset:auto auto -6% -10%; width:62%; filter:drop-shadow(2px 3px 0 var(--comic-cream)) }
 .page-head .route-symbol { background:transparent; border:0; transform:none }
 .route-symbol .robot-sticker { width:100%; height:100% }
 .gallery-blank>.robot-sticker { width:90px }
@@ -222,7 +221,6 @@ th { background: #ffe7d0 }
 .trend-bar[data-value="0"] i { height:0 }
 .trend-bar:hover,.trend-bar[aria-pressed=true] { background:#f68a2b22 }
 .trend-legend span i { width:12px; height:12px }
-@media(max-width:760px){ .activity-print>.robot-sticker { width:74% } }
 /* Use open lists for navigation and reserve framed surfaces for working data. */
 .member-footer { display:flex; align-items:center; flex-wrap:wrap; gap:12px 24px; padding:24px max(5vw,18px); background:#f8eddd; color:#49362a; border-top:2px solid var(--orange); font-size:.84rem }
 .member-footer .elite-wordmark { width:90px; height:auto }
@@ -236,7 +234,6 @@ th { background: #ffe7d0 }
 .club-directory .quick-grid { grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr)); gap:0 24px }
 .club-directory .quick-link { display:flex; align-items:center; gap:10px; min-height:72px; background:transparent; border:0; border-bottom:1px solid var(--rule); box-shadow:none; border-radius:0; padding:10px 0 }
 .quick-link>svg { margin-left:auto }
-.activity-print>.robot-sticker { width:35%; left:-6% }
 .activity-print { aspect-ratio:1.45 }
 .activity-print::before { display:none }
 .activity-print .print-photo { inset:0; transform:rotate(-2deg); border:2px solid var(--comic-ink) }
@@ -262,3 +259,6 @@ th { background: #ffe7d0 }
   .filter-toggle[aria-expanded=false]+.filter { display:none }
   .club-directory .quick-link { min-height:55px }
 }
+
+.club-media .club-kicker { display:flex; align-items:center; flex-wrap:wrap; gap:10px }
+.club-kicker .robot-sticker { width:clamp(35px,4vw,56px); height:auto; flex:none }
