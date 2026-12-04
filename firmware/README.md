@@ -2,10 +2,20 @@
 
 Contoh Arduino/C++ ada di `elite_fingerprint/elite_fingerprint.ino`. Identitas perangkat default adalah `ESP32S-LAB-01`. Pilih ESP32 Dev Module atau profil ESP32S yang sesuai di Arduino IDE. Pada instalasi lama, pertahankan DEVICE_ID terdaftar pada server dan sketch agar tautan anggota tetap berlaku. Contoh memerlukan core dengan UART, Wi-Fi, pustaka HTTPClient/WiFiClientSecure, serta pustaka **Adafruit Fingerprint Sensor Library**. Kompatibilitas dengan unit fisik dan varian firmware AS608/R307 belum diuji.
 
-1. Salin `secrets.example.h` ke `secrets.h` di folder sketch. Isi pin UART, Wi-Fi, domain HTTPS, CA sertifikat yang dipercaya, dan token yang sama dengan backend. `DEVICE_ID` hanya menggunakan huruf, angka, titik, garis bawah atau tanda hubung.
+1. Salin `secrets.example.h` ke `secrets.h` di folder sketch. Isi pin UART, Wi-Fi awal, kata sandi hotspot pengaturan, domain HTTPS, CA sertifikat yang dipercaya, dan token yang sama dengan backend. `DEVICE_ID` hanya menggunakan huruf, angka, titik, garis bawah atau tanda hubung.
 2. Hubungkan GND bersama. Silangkan TX sensor → RX papan dan RX sensor → TX papan. Periksa tegangan catu dan level logika pada datasheet modul yang dipakai sebelum menghubungkan. Gunakan penyesuai level bila diperlukan. Cek baud modul, default contoh 57600.
 3. Buka Serial Monitor 115200 baud dan pilih akhiran baris newline. Jalankan `ENROLL 12` saat operator menyiapkan jari anggota pada perangkat lokal. Beberapa varian memakai kode respons berbeda untuk slot kosong. Jika perintah menolak slot kosong, gunakan prosedur enrollment bawaan sensor lalu tautkan nomor slot di portal. Template sidik jari disimpan oleh sensor. Backend menerima nomor slot.
 4. Dari Panel Admin, tautkan ID slot itu ke profil anggota. Lepas jari sebelum pemindaian berikutnya. Monitor menampilkan hasil presensi; mode UI tersedia melalui portal.
+
+## Ganti Wi-Fi dari HP
+
+1. Setelah ESP32 menyala, tahan tombol **BOOT** sekitar 4 detik, lalu lepaskan. Tombol ditekan saat perangkat sudah berjalan. Hotspot pengaturan juga terbuka otomatis jika ESP32 gagal tersambung selama sekitar 45 detik.
+2. Dari HP, sambungkan ke Wi-Fi **ELITE-WIFI-…** dengan kata sandi hotspot yang diatur sekali lewat `WIFI_SETUP_PASSWORD`. Pilih tetap tersambung jika HP memberi tahu jaringan itu tidak punya internet.
+3. Buka **http://192.168.4.1**, masukkan nama dan kata sandi Wi-Fi 2,4 GHz yang baru, lalu pilih **Sambungkan dan simpan**. Jika hotspot berpindah kanal saat ESP32 mencoba jaringan baru, sambungkan kembali HP ke hotspot lalu buka alamat itu lagi.
+4. ESP32 menyimpan jaringan baru setelah berhasil tersambung. Informasi jaringan disimpan di memori flash sehingga tetap dipakai setelah mati listrik. Hotspot pengaturan menutup otomatis setelah penyimpanan. Jika koneksi baru gagal, ESP32 mencoba kembali pengaturan sebelumnya.
+5. Periksa **Monitor Perangkat** di dashboard Admin. Status Online memastikan jaringan baru juga bisa menjangkau portal HTTPS melalui internet.
+
+Tekan **BOOT** lagi selama 4 detik untuk menutup hotspot sebelum menyimpan. Hotspot yang tidak digunakan ditutup setelah 10 menit; perangkat yang tetap offline dapat membuka kembali hotspot untuk pemulihan. Kata sandi hotspot dipilih sekali saat pemasangan firmware dan dipakai khusus untuk pengaturan perangkat.
 
 Firmware mengirim heartbeat sekitar 30 detik dengan status sensor, memverifikasi sertifikat TLS, dan memakai UUID tetap saat mengulang satu scan. Antrean RAM menyimpan satu scan hingga 30 detik. Setelah koneksi kembali, ulangi pemindaian jika scan telah kedaluwarsa atau papan restart. Firmware tidak mengirim scan yang sudah kedaluwarsa.
 

@@ -6,6 +6,7 @@
 #include <esp_system.h>
 #include <time.h>
 #include "secrets.h"
+#include "wifi_setup.h"
 
 #if !defined(CONFIG_IDF_TARGET_ESP32)
 #error "Pilih board ESP32S sebelum kompilasi."
@@ -101,7 +102,8 @@ void operatorInput() {
     if (serialCommand.length() < 64) serialCommand += key;
     return;
   }
-  if (serialCommand.startsWith("ENROLL ") && pendingBody.isEmpty() && sensorReady) {
+  if (serialCommand == "WIFI SETUP") WifiSetup::start();
+  else if (serialCommand.startsWith("ENROLL ") && pendingBody.isEmpty() && sensorReady) {
     const String argument = serialCommand.substring(7);
     char* end;
     const long slot = strtol(argument.c_str(), &end, 10);
@@ -118,13 +120,12 @@ void setup() {
   sensorUart.begin(SENSOR_BAUD, SERIAL_8N1, SENSOR_RX_PIN, SENSOR_TX_PIN);
   sensorReady = sensor.verifyPassword() && sensor.getParameters() == FINGERPRINT_OK;
   if (!sensorReady) Serial.println("Sensor fingerprint belum siap. Periksa UART dan catu daya.");
-  WiFi.mode(WIFI_STA);
-  WiFi.setAutoReconnect(true);
-  WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
+  WifiSetup::begin();
   configTime(0, 0, "pool.ntp.org", "time.google.com");
 }
 
 void loop() {
+  WifiSetup::tick();
   operatorInput();
   if (!pendingBody.isEmpty() && millis() - scanAt >= 30000) {
     pendingBody = "";
