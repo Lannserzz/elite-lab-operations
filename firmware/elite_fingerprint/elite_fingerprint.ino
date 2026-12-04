@@ -16,6 +16,7 @@ static_assert(SENSOR_RX_PIN >= 0 && SENSOR_TX_PIN >= 0 && SENSOR_RX_PIN != SENSO
 HardwareSerial sensorUart(1);
 Adafruit_Fingerprint sensor(&sensorUart);
 String pendingBody;
+bool pendingDiagnostic = false;
 unsigned long scanAt = 0, nextAttempt = 0, nextHeartbeat = 0;
 bool fingerHeld = false;
 bool sensorReady = false;
@@ -130,25 +131,44 @@ void loop() {
     Serial.println("Scan kedaluwarsa. Periksa koneksi lalu tempel ulang.");
   }
   if (!pendingBody.isEmpty() && deadline(nextAttempt)) {
-    const int status = post("/api/iot/fingerprint-attendance", pendingBody, true);
+    const int status = post(pendingDiagnostic ? "/api/iot/scan-diagnostic" : "/api/iot/fingerprint-attendance",
+                            pendingBody, !pendingDiagnostic);
     if ((status >= 200 && status < 300) || (status >= 400 && status < 500 && status != 408 && status != 425 && status != 429)) pendingBody = "";
     nextAttempt = millis() + 2500;
   }
-  if (sensorReady && deadline(nextHeartbeat)) {
-    post("/api/iot/heartbeat", String("{\"device_id\":\"") + DEVICE_ID + "\"}");
+  if (deadline(nextHeartbeat) && WiFi.status() == WL_CONNECTED && time(nullptr) >= 1700000000) {
+    const String body = String("{\"device_id\":\"") + DEVICE_ID +
+      "\",\"sensor_ready\":" + (sensorReady ? "true" : "false") + "}";
+    const int status = post("/api/iot/heartbeat", body);
+    Serial.printf("Heartbeat HTTP %d\n", status);
     nextHeartbeat = millis() + 30000;
   }
   if (sensorReady && pendingBody.isEmpty()) {
     const uint8_t image = sensor.getImage();
     if (image == FINGERPRINT_NOFINGER) fingerHeld = false;
-    if (image == FINGERPRINT_OK && !fingerHeld) {
+    else if (!fingerHeld) {
       fingerHeld = true;
-      if (sensor.image2Tz() == FINGERPRINT_OK && sensor.fingerFastSearch() == FINGERPRINT_OK) {
-        const String uuid = eventId();
-        pendingBody = String("{\"device_id\":\"") + DEVICE_ID + "\",\"fingerprint_id\":" +
-          sensor.fingerID + ",\"event_id\":\"" + uuid + "\"}";
-        scanAt = nextAttempt = millis();
-      } else Serial.println("Jari tidak cocok atau kualitas scan rendah.");
+      const char* diagnostic = nullptr;
+      if (image == FINGERPRINT_OK) {
+        const uint8_t conversion = sensor.image2Tz();
+        if (conversion == FINGERPRINT_OK) {
+          const uint8_t match = sensor.fingerFastSearch();
+          if (match == FINGERPRINT_NOTFOUND) diagnostic = "unrecognized";
+          else if (match != FINGERPRINT_OK) diagnostic = "sensor_error";
+        } else if (conversion == FINGERPRINT_PACKETRECIEVEERR) diagnostic = "sensor_error";
+        else diagnostic = "poor_image";
+      } else if (image == FINGERPRINT_IMAGEFAIL) diagnostic = "poor_image";
+      else diagnostic = "sensor_error";
+
+      pendingDiagnostic = diagnostic != nullptr;
+      const String body = String("{\"device_id\":\"") + DEVICE_ID + "\",\"event_id\":\"" + eventId() + "\"";
+      if (pendingDiagnostic) {
+        pendingBody = body + ",\"status\":\"" + diagnostic + "\"}";
+        Serial.printf("Scan gagal: %s\n", diagnostic);
+      } else {
+        pendingBody = body + ",\"fingerprint_id\":" + sensor.fingerID + "}";
+      }
+      scanAt = nextAttempt = millis();
     }
   }
   delay(45);

@@ -214,3 +214,20 @@ td { background:#fffefb }
   .login-symbol { width:140px; min-height:0; border-radius:10px; margin-bottom:7px }
   .login-icons { display:none }
 }
+
+.device-console h3 { font-size: .95rem; margin: 1.25rem 0 .6rem; }
+.device-facts { display: grid; grid-template-columns: repeat(auto-fit,minmax(10rem,1fr)); gap: .8rem 1.25rem; margin: .9rem 0; }
+.device-facts dt, .device-event small { font-size: .8rem; opacity: .75; }
+.device-facts dd { margin: .2rem 0 0; font-weight: 600; }
+.device-events { list-style: none; padding: 0 .65rem; margin: 0; max-height: 21rem; overflow: auto; background: #141b20; color: #e7eff5; border-radius: .65rem; }
+.device-event { display: grid; grid-template-columns: minmax(10rem,auto) 6rem minmax(0,1fr); gap: .6rem; align-items: start; padding: .7rem .3rem; border-bottom: 1px solid #ffffff22; font-size: .86rem; }
+.device-event:last-child { border-bottom: 0; }
+.device-event small { display: block; margin-top: .15rem; }
+.device-event-level { color: #c7d5df; font-weight: 600; }
+.device-event-level[data-level="Gagal"] { color: #ffb2ae; }
+.device-event-level[data-level="Ditolak"] { color: #ffd19a; }
+.device-event-level[data-level="Berhasil"] { color: #a0ecc5; }
+@media (max-width: 620px) {
+  .device-event { grid-template-columns: 1fr auto; }
+  .device-event > span:last-child { grid-column: 1 / -1; }
+}

@@ -7,7 +7,9 @@ Contoh Arduino/C++ ada di `elite_fingerprint/elite_fingerprint.ino`. Identitas p
 3. Buka Serial Monitor 115200 baud dan pilih akhiran baris newline. Jalankan `ENROLL 12` saat operator menyiapkan jari anggota pada perangkat lokal. Beberapa varian memakai kode respons berbeda untuk slot kosong. Jika perintah menolak slot kosong, gunakan prosedur enrollment bawaan sensor lalu tautkan nomor slot di portal. Template sidik jari disimpan oleh sensor. Backend menerima nomor slot.
 4. Dari Panel Admin, tautkan ID slot itu ke profil anggota. Lepas jari sebelum pemindaian berikutnya. Monitor menampilkan hasil presensi; mode UI tersedia melalui portal.
 
-Firmware mengirim heartbeat sekitar 30 detik saat sensor siap, memverifikasi sertifikat TLS, dan memakai UUID tetap saat mengulang satu scan. Antrean RAM menyimpan satu scan hingga 30 detik. Setelah koneksi kembali, ulangi pemindaian jika scan telah kedaluwarsa atau papan restart. Firmware tidak mengirim scan yang sudah kedaluwarsa.
+Firmware mengirim heartbeat sekitar 30 detik dengan status sensor, memverifikasi sertifikat TLS, dan memakai UUID tetap saat mengulang satu scan. Antrean RAM menyimpan satu scan hingga 30 detik. Setelah koneksi kembali, ulangi pemindaian jika scan telah kedaluwarsa atau papan restart. Firmware tidak mengirim scan yang sudah kedaluwarsa.
 
 - [Daftar profil Arduino Espressif](https://docs.espressif.com/projects/arduino-esp32/en/latest/getting_started.html)
 - [Pustaka Adafruit Fingerprint](https://github.com/adafruit/Adafruit-Fingerprint-Sensor-Library)
+
+**Monitor Perangkat** di dashboard Admin menampilkan heartbeat terakhir dan hasil pemindaian, termasuk jari tak dikenali dan kualitas gambar rendah. Gunakan sketch terbaru untuk mengirim diagnostik sensor. Pesan saat perangkat kehilangan jaringan baru bisa dikirim jika koneksi kembali sebelum antrean scan kedaluwarsa.

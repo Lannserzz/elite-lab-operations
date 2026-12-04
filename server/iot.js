@@ -11,8 +11,18 @@ export function iot(app,db,cfg) {
     next();
   }
   app.post('/api/iot/heartbeat',authorize,async(req,res)=>{
-    shape.parse(req.body);
-    await rows(db,'UPDATE devices SET last_seen=now() WHERE id=$1',cfg.device);
+    const heartbeat=shape.extend({sensor_ready:z.boolean().optional()}).parse(req.body);
+    await rows(db,'UPDATE devices SET last_seen=now(),sensor_ready=$2 WHERE id=$1',cfg.device,heartbeat.sensor_ready??null);
+    res.json({status:'success'});
+  });
+  app.post('/api/iot/scan-diagnostic',authorize,async(req,res)=>{
+    const event=shape.extend({
+      event_id:z.uuid(),
+      status:z.enum(['unrecognized','poor_image','sensor_error']),
+    }).parse(req.body);
+    await rows(db,`INSERT INTO scan_events(device_id,event_id,response)
+      VALUES($1,$2,$3) ON CONFLICT(device_id,event_id) DO NOTHING`,
+      cfg.device,event.event_id,JSON.stringify({status:event.status}));
     res.json({status:'success'});
   });
   // Absensi piket (Senin–Jumat). Hanya menulis picket_attendance dan hanya untuk petugas terjadwal hari itu;
@@ -50,7 +60,12 @@ export function iot(app,db,cfg) {
       }
       const { date,time,now }=localDate();
       if(weekday(date)>=1&&weekday(date)<=5) return picketScan(tx,member,date,scan);
-      if(weekday(date)!==6) throw fail(400,'Absensi dibuka Senin–Jumat (piket) dan Sabtu (ekskul) WIB.');
+      if(weekday(date)!==6){
+        const result={status:'closed',name:member.full_name,message:'Presensi tutup pada Minggu WIB.'};
+        await rows(tx,'INSERT INTO scan_events(device_id,event_id,fingerprint_id,response) VALUES ($1,$2,$3,$4)',
+          cfg.device,scan.event_id,scan.fingerprint_id,JSON.stringify(result));
+        return result;
+      }
       const attendance=await first(tx,'SELECT status,check_in_time,check_out_time,last_scan_at FROM attendances WHERE member_id=$1 AND date=$2 FOR UPDATE',member.id,date);
       let type='IN';
       if (!attendance) {
@@ -68,6 +83,6 @@ export function iot(app,db,cfg) {
       await rows(tx,'INSERT INTO scan_events(device_id,event_id,fingerprint_id,response) VALUES ($1,$2,$3,$4)',cfg.device,scan.event_id,scan.fingerprint_id,JSON.stringify(result));
       return result;
     });
-    res.status(result.status==='unknown'?404:200).json(result);
+    res.status(({unknown:404,closed:400})[result.status]??200).json(result);
   });
 }

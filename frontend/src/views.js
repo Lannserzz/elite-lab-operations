@@ -65,8 +65,42 @@ export function home(o,admin) {
     <div class="club-dateline">${icon('calendar-days',16)} ${formatDate(o.today,true)}</div></section>
     <section class="home-section club-directory"><h2>Jelajahi portal</h2>${quickNav(admin)}</section>${programCards()}`;
 }
+const deviceResults={
+  unrecognized:['Gagal','Sidik jari tidak dikenali'],
+  poor_image:['Gagal','Gambar sidik jari kurang jelas'],
+  sensor_error:['Gagal','Sensor gagal membaca sidik jari'],
+  unknown:['Gagal','Slot belum ditautkan ke anggota aktif'],
+  not_scheduled:['Ditolak','Anggota tidak terjadwal piket hari ini'],
+  closed:['Ditolak','Presensi tutup pada Minggu WIB'],
+  IN:['Berhasil','Jam masuk tercatat'],
+  OUT:['Berhasil','Jam pulang tercatat'],
+  DUPLICATE:['Diabaikan','Scan berulang dalam 90 detik'],
+  UNCHANGED:['Diabaikan','Catatan presensi sudah ada'],
+};
+const deviceTime=new Intl.DateTimeFormat('id-ID',{
+  timeZone:'Asia/Jakarta',dateStyle:'medium',timeStyle:'medium',
+});
 export function devicePanel(device){
-  return device?'<section class="panel" id="device-status"><h2>Perangkat presensi</h2><strong>'+h(device.id)+'</strong> · '+badge(device.online?'Online':'Offline')+'<p>Terhubung terakhir '+h(device.last_seen?new Date(device.last_seen).toLocaleString('id-ID',{timeZone:'Asia/Jakarta'})+' WIB':'Belum pernah')+'</p><p>'+Number(device.scans||0)+' transaksi scan diterima · '+(device.last_scan?'Terakhir '+h(new Date(device.last_scan).toLocaleString('id-ID',{timeZone:'Asia/Jakarta'}))+' WIB':'Menunggu pengiriman pertama')+(device.delivery_status==='unknown'?' · Slot belum terhubung':'')+'</p></section>':'';
+  if(!device) return '';
+  const events=(device.events||[]).map(event=>{
+    const [level,message]=event.type==='IN'&&event.mode==='piket'
+      ?['Berhasil','Kehadiran piket tercatat']
+      :deviceResults[event.status==='success'?event.type:event.status]||['Info','Peristiwa perangkat diterima'];
+    const subject=[event.name,event.fingerprint_id&&'Slot '+event.fingerprint_id].filter(Boolean).join(' · ');
+    return `<li class="device-event"><time class="mono" datetime="${h(event.created_at)}">${h(deviceTime.format(new Date(event.created_at)))} WIB</time>
+      <span class="device-event-level" data-level="${level}">${level}</span>
+      <span><strong>${h(message)}</strong>${subject?'<small>'+h(subject)+'</small>':''}</span></li>`;
+  }).join('');
+  const sensor=!device.online?'Menunggu perangkat':
+    device.sensor_ready===true?'Siap':device.sensor_ready===false?'Gagal terhubung · cek UART dan catu daya':'Belum dilaporkan';
+  return `<section class="panel device-console" id="device-status">
+    <div class="ops-panel-head"><h2>Monitor Perangkat</h2>${badge(device.online?'Online':'Offline')}</div>
+    <dl class="device-facts"><div><dt>Perangkat</dt><dd class="mono">${h(device.id)}</dd></div>
+    <div><dt>Sensor fingerprint</dt><dd>${sensor}</dd></div>
+    <div><dt>Heartbeat terakhir</dt><dd>${device.last_seen?h(deviceTime.format(new Date(device.last_seen)))+' WIB':'Belum pernah'}</dd></div></dl>
+    <h3>Aktivitas terbaru</h3>
+    ${events?'<ul class="device-events">'+events+'</ul>':empty('Menunggu aktivitas dari perangkat.')}
+  </section>`;
 }
 export function dashboard(o,user,queue,insights,period) {
   const isAdmin=user.role==='admin';

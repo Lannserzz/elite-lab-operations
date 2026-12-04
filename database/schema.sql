@@ -74,6 +74,10 @@ CREATE TABLE IF NOT EXISTS scan_events (
   response jsonb NOT NULL, created_at timestamptz NOT NULL DEFAULT now(),
   PRIMARY KEY(device_id,event_id)
 );
+ALTER TABLE devices ADD COLUMN IF NOT EXISTS sensor_ready boolean;
+ALTER TABLE scan_events ALTER COLUMN fingerprint_id DROP NOT NULL;
+CREATE INDEX IF NOT EXISTS scan_events_recent ON scan_events(device_id,created_at DESC);
+
 CREATE TABLE IF NOT EXISTS picket_schedules (
   id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   day_of_week smallint NOT NULL CHECK (day_of_week BETWEEN 1 AND 6),

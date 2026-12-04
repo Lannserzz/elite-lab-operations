@@ -25,7 +25,10 @@ export function demoSession(db) {
     };
     if (role==='admin') {
       sample['/overview'].summary.pending=0;
-      sample['/overview'].device={id:'Perangkat contoh',online:true,last_seen:new Date(),scans:1,last_scan:new Date()};
+      sample['/overview'].device={id:'Perangkat contoh',online:true,last_seen:new Date(),sensor_ready:true,events:[
+        {created_at:new Date(),status:'unrecognized'},
+        {created_at:new Date(Date.now()-60000),status:'success',type:'IN',mode:'piket',fingerprint_id:1,name:member.full_name},
+      ]};
       sample['/admin/members']=[{...member,is_active:true,source:'admin'}];
       sample['/admin/users']=[{id:1,username:'anggota',name:member.full_name,role:'viewer',status:'active',is_active:true,signed_in:true}];
       sample['/admin/audit']=[];

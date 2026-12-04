@@ -51,7 +51,13 @@ export function registerRoutes(app,db,cfg) {
         (SELECT count(*)::int FROM attendances a JOIN members m ON m.id=a.member_id WHERE a.date=$1 AND a.status='present' AND m.is_active) AS present,
         (SELECT count(*)::int FROM reports WHERE verification_status='pending') AS pending,
         (SELECT count(*)::int FROM members WHERE is_active AND fingerprint_id IS NULL) AS unenrolled`,today),
-      first(db,`SELECT id,last_seen,(SELECT count(*)::int FROM scan_events WHERE device_id=devices.id) AS scans,(SELECT max(created_at) FROM scan_events WHERE device_id=devices.id) AS last_scan,(SELECT response->>'status' FROM scan_events WHERE device_id=devices.id ORDER BY created_at DESC LIMIT 1) AS delivery_status,(last_seen IS NOT NULL AND last_seen>now()-interval '90 seconds') AS online FROM devices WHERE id=$1`,cfg.device),
+      req.user.role==='admin'?first(db,`SELECT id,last_seen,sensor_ready,
+        (last_seen IS NOT NULL AND last_seen>now()-interval '90 seconds') AS online,
+        (SELECT coalesce(jsonb_agg(log ORDER BY log.created_at DESC,log.event_id DESC),'[]'::jsonb) FROM (
+          SELECT event_id,created_at,fingerprint_id,response->>'name' AS name,response->>'mode' AS mode,
+                 response->>'status' AS status,response->>'type' AS type
+          FROM scan_events WHERE device_id=devices.id ORDER BY created_at DESC,event_id DESC LIMIT 20
+        ) log) AS events FROM devices WHERE id=$1`,cfg.device):null,
       rows(db,picketQuery,weekday(today)),
       rows(db,reportQuery+' ORDER BY date DESC,id DESC LIMIT 3'),
     ]);
