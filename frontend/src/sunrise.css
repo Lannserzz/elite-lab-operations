@@ -36,10 +36,6 @@ body, .public-site, .workspace { background: var(--paper); color: var(--ink) }
 .club-media .club-kicker i { background: var(--espresso) }
 .club-media .club-lede { max-width: 38ch }
 .club-media .club-dateline { position: absolute; inset: auto 16px 12px auto; color: var(--espresso) }
-.activity-print { position: relative; isolation: isolate; width: 91%; justify-self: center; align-self: center; aspect-ratio: 1.05 }
-.activity-print::before { content: ""; position: absolute; inset: 8% -2% 3% 6%; border-radius: 20px; transform: rotate(9deg); background: var(--sun) }
-.print-photo { position: absolute; inset: 6% 1% 8% 0; overflow: hidden; transform: rotate(-6deg); background: #ffc85b url('/elite-bersama.webp') center/cover; border: 6px solid #fff7de; border-bottom-width: 16px; border-radius: 9px }
-.print-photo img,.print-photo .club-film { width: 100%; height: 100%; object-fit: cover }
 .public-grid .club-media { grid-template-columns: minmax(0,1.25fr) minmax(0,.75fr); padding: clamp(18px,3vw,48px) }
 .public-grid .club-media h1 { font-size: clamp(3.1rem,5.5vw,6rem) }
 .public-grid .auth-panel { border: 1px solid var(--line); border-radius: 20px; background: white }
@@ -77,8 +73,6 @@ th { background: #ffe7d0 }
   .club-media .club-intro h1,.public-grid .club-media h1 { font-size: clamp(2.45rem,8.6vw,3.8rem); max-width: none; margin: 10px 0 }
   .club-media .club-intro .club-lede { font-size: .82rem; margin-bottom: 10px }
   .club-media .club-dateline { position: static; grid-column: 1/-1 }
-  .activity-print { width: 93% }
-  .print-photo { border-width: 3px; border-bottom-width: 7px }
   .page-buttons { justify-content: flex-start }
   .page-head { min-height: 0 }
   .quick-grid { grid-template-columns: repeat(2,minmax(0,1fr)) }
@@ -234,9 +228,6 @@ th { background: #ffe7d0 }
 .club-directory .quick-grid { grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr)); gap:0 24px }
 .club-directory .quick-link { display:flex; align-items:center; gap:10px; min-height:72px; background:transparent; border:0; border-bottom:1px solid var(--rule); box-shadow:none; border-radius:0; padding:10px 0 }
 .quick-link>svg { margin-left:auto }
-.activity-print { aspect-ratio:1.45 }
-.activity-print::before { display:none }
-.activity-print .print-photo { inset:0; transform:rotate(-2deg); border:2px solid var(--comic-ink) }
 .dashboard-tasks { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(290px,100%),1fr)); gap:18px; margin-bottom:18px }
 .dashboard-tasks #saturday-scan,.dashboard-tasks .dashboard-queue { margin:0 }
 .ops-metrics { gap:0; background:#faecd9; border-block:1px solid var(--rule) }
@@ -296,7 +287,6 @@ th { background: #ffe7d0 }
 .club-media .club-intro h1 em {
   background:var(--comic-ink); color:var(--comic-stock); padding-inline:.075em;
 }
-.activity-print .print-photo { border-radius:6px; box-shadow:3px 4px 0 var(--comic-ink) }
 .btn.primary,.public-grid .auth-panel,.report { border:2px solid var(--comic-ink); box-shadow:3px 4px 0 var(--comic-ink) }
 .btn.primary { color:var(--comic-ink); background:#ffad55; border-radius:9px }
 .btn.primary:hover { background:#ffc079; color:var(--comic-ink) }
@@ -324,4 +314,32 @@ th { background: #ffe7d0 }
   .page-head { padding-block:14px }
   .club-directory h2,.field-guide h2,.week-board h2 { margin-bottom:14px }
   .club-hero.club-media,.week-board,.dashboard-tasks > section { box-shadow:2px 3px 0 var(--comic-ink) }
+}
+
+/* Keep the club portrait at its native ratio and the member links within reach. */
+.club-hero.club-media,.public-grid .club-hero.club-media {
+  display:grid; grid-template-columns:minmax(0,1fr) minmax(0,.95fr);
+  gap:clamp(18px,3vw,44px); align-content:center; align-items:center;
+  min-height:0; padding:clamp(20px,2.6vw,38px); background-image:none;
+}
+.club-hero.club-media .club-intro { display:block; min-width:0 }
+.club-hero.club-media .club-intro h1 {
+  font-size:clamp(2.35rem,3.85vw,3.85rem); line-height:1.02; margin:12px 0;
+  letter-spacing:-.025em; max-width:none; overflow-wrap:normal;
+}
+.club-hero.club-media .club-kicker { margin:0; gap:8px }
+.club-kicker .robot-sticker { width:32px }
+.club-media .club-lede { margin:0; max-width:38ch }
+.club-media .club-intro .btn { margin-top:14px }
+.group-photo { margin:0; width:min(100%,450px); justify-self:center }
+.group-photo img { display:block; width:100%; height:auto; border:2px solid var(--comic-ink); border-radius:6px; box-shadow:3px 3px 0 var(--comic-ink) }
+.club-hero.club-media .club-dateline { position:static; grid-column:1/-1; justify-self:end; margin-top:-10px }
+@media(max-width:1050px) and (min-width:761px){
+  .public-grid .club-hero.club-media { grid-template-columns:minmax(0,1fr) }
+  .public-grid .group-photo { max-width:360px }
+}
+@media(max-width:620px){
+  .club-hero.club-media,.public-grid .club-hero.club-media { grid-template-columns:minmax(0,1fr); gap:16px; padding:18px }
+  .club-hero.club-media .club-intro h1 { font-size:clamp(2.1rem,8vw,2.85rem); margin:8px 0 }
+  .group-photo { max-width:360px }
 }

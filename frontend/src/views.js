@@ -41,13 +41,13 @@ const programs=[
 function programCards(showGuide=true){
   return (showGuide?'<section class="field-guide" id="kegiatan"><h2>Kegiatan <span class="ink-highlight">ELITE</span></h2><div class="guide-grid">'+programs.map(([glyph,title,copy])=>'<article>'+icon(glyph,24)+'<h3>'+title+'</h3><p>'+copy+'</p></article>').join('')+'</div></section>':'')+'<section class="week-board"><h2>Pekan di <span class="ink-highlight">ELITE</span></h2><div class="week-grid">'+[...days,'Sabtu'].map((d,i)=>'<div><strong>'+d+'</strong><small>'+(i===5?'Absensi ekskul':'Piket')+'</small></div>').join('')+'</div></section>';
 }
-function activityPrint(){
-  return `<div class="activity-print" aria-hidden="true"><div class="print-photo"><img src="/elite-atelier.webp" alt=""></div></div>`;
+function groupPhoto(){
+  return `<figure class="group-photo"><img src="/elite-bersama.webp" width="360" height="205" fetchpriority="high" alt="Foto bersama anggota ELITE di halaman SMKN 2 Surabaya"></figure>`;
 }
 export function login(demo,mode='signup',approval=false) {
   const signup=mode==='signup', reset=mode==='reset', owner=mode==='demo-signin';
   return `<main class="public-site" id="main" tabindex="-1"><header class="public-nav"><a href="#main" aria-label="ELITE">${logo()}</a><button class="btn outline" data-action="authMode:signin">Masuk</button></header>
-  <div class="public-body"><div class="public-grid"><section class="club-hero public-hero club-media"><div class="club-intro"><p class="club-kicker">${robotSticker}<span>Robotik SMKN 2 Surabaya</span></p><h1>Electronic<br>Innovation<br><em>Center.</em></h1><p class="club-lede">Dari meja rakit sampai uji coba, ini ruang kegiatan anggota robotik SMKN 2 Surabaya.</p></div>${activityPrint()}
+  <div class="public-body"><div class="public-grid"><section class="club-hero public-hero club-media"><div class="club-intro"><p class="club-kicker">${robotSticker}<span>Robotik SMKN 2 Surabaya</span></p><h1>Electronic<br>Innovation Center</h1><p class="club-lede">Portal anggota ekstrakurikuler robotik SMKN 2 Surabaya.</p></div>${groupPhoto()}
   </section>
   <section class="auth-panel" id="akun"><div class="auth-tabs">${['signup','signin'].map((m,i)=>'<button type="button" aria-pressed="'+(m===mode)+'" data-action="authMode:'+m+'">'+['Daftar','Masuk'][i]+'</button>').join('')}</div>
   <h2>${signup?'Buat akun anggota':reset?'Pulihkan akun':owner?'Masuk ke demo':'Masuk ke ELITE'}</h2><p>${signup?''+(approval?'Daftarkan akunmu. Akun aktif setelah disetujui admin.':'Daftarkan akunmu. Setelah mendaftar, kamu bisa langsung masuk.')+'':reset?'Masukkan kode pemulihan yang kamu simpan saat mendaftar. Jika hilang, hubungi admin ELITE.':owner?'Gunakan kredensial demo pemilik. Perubahan anggota contoh tersimpan di browser ini.':'Gunakan username dan kata sandi yang sudah terdaftar.'}</p>
@@ -63,7 +63,7 @@ const heading=(label,title,subtitle,action='')=>`<div class="page-head"><span cl
 const more=(label,slug)=>`<a class="ops-link" href="#/${slug}">${label} ${icon('chevron-right',16)}</a>`;
 
 export function home(o,admin) {
-  return `<section class="club-hero club-media"><div class="club-intro"><p class="club-kicker">${robotSticker}<span>Robotik SMKN 2 Surabaya</span></p><h1>Electronic<br>Innovation <em>Center.</em></h1><p class="club-lede">Ruang anggota ELITE untuk mengikuti kegiatan, melihat jadwal piket, dan melihat dokumentasi anggota.</p><a class="btn primary" href="#/dashboard">${icon('layout-dashboard',17)} Buka dashboard</a></div>${activityPrint()}
+  return `<section class="club-hero club-media"><div class="club-intro"><p class="club-kicker">${robotSticker}<span>Robotik SMKN 2 Surabaya</span></p><h1>Electronic<br>Innovation Center</h1><p class="club-lede">Cek presensi Sabtu, jadwal piket, dan foto kegiatan.</p><a class="btn primary" href="#/dashboard">${icon('layout-dashboard',17)} Buka dashboard</a></div>${groupPhoto()}
     
     <div class="club-dateline">${icon('calendar-days',16)} ${formatDate(o.today,true)}</div></section>
     <section class="home-section club-directory"><h2>Akses <span class="ink-highlight">anggota</span></h2>${quickNav(admin)}</section>${programCards(false)}`;
