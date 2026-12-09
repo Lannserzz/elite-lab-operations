@@ -69,6 +69,7 @@ export function home(o,admin) {
     <section class="home-section club-directory"><h2>Akses <span class="ink-highlight">anggota</span></h2>${quickNav(admin)}</section>${programCards(false)}`;
 }
 const deviceResults={
+  read_only:['Berhasil','Sidik jari terbaca · presensi sedang ditutup'],
   unrecognized:['Gagal','Sidik jari tidak dikenali'],
   poor_image:['Gagal','Gambar sidik jari kurang jelas'],
   sensor_error:['Gagal','Sensor gagal membaca sidik jari'],
@@ -110,14 +111,14 @@ export function devicePanel(device,historyOpen=false){
 }
 export function saturdayScanPanel(session){
   if(!session) return '';
-  const status=session.active?'Aktif':session.available?'Ditutup':'Khusus Sabtu WIB';
+  const status=session.active?'Aktif':'Ditutup';
   const help=session.available
-    ?(session.active?'Fingerprint menerima presensi sampai sesi ditutup atau hari Sabtu berakhir.':'Buka sesi saat kegiatan dimulai agar fingerprint dapat menerima presensi.')
-    :'Kontrol ini tersedia pada hari Sabtu.';
+    ?(session.active?'Fingerprint menerima presensi selama sesi berlangsung.':'Buka sesi saat kegiatan dimulai agar fingerprint dapat menerima presensi.')
+    :'Status koneksi dan hasil pemindaian tersedia di Monitor Perangkat.';
   const details=session.active&&session.opened_at
     ?'<p class="hint">Dibuka oleh '+h(session.opened_by)+' · '+h(deviceTime.format(new Date(session.opened_at)))+' WIB</p>':'';
   return `<section class="panel" id="saturday-scan"><div class="ops-panel-head">
-    <h2>Fingerprint Sabtu</h2>${badge(status)}</div><p>${help}</p>${details}
+    <h2>Sesi presensi ekskul</h2>${badge(status)}</div><p>${help}</p>${details}
     ${session.available?btn(session.active?'Tutup sesi fingerprint':'Buka sesi fingerprint',
       'saturday-scan:'+(session.active?'close':'open'),session.active?'outline':'primary'):''}
     </section>`;
@@ -140,12 +141,18 @@ export function attendance(state,items,isAdmin,photos) {
   `<section class="panel attendance-ledger">${state.latePolicy?.cutoff?'<p><strong>Aturan keterlambatan</strong> · Batas hadir '+h(state.latePolicy.cutoff.slice(0,5))+' WIB. Setelah tiga keterlambatan dalam satu tahun kalender: '+h(state.latePolicy.consequence)+'</p>':''}<button class="filter-toggle" type="button" data-action="toggleFilters" aria-expanded="false" aria-controls="attendance-filters">Filter absensi</button><div class="filter" id="attendance-filters"><label>Tanggal <input id="attendance-date" type="date" value="${state.date}"></label><label>Cari anggota <input id="attendance-search" type="search" placeholder="Nama, kelas, atau jurusan" aria-label="Cari anggota" value="${h(state.attendanceSearch)}"></label><label>Status <select id="attendance-status"><option value="">Semua status</option><option value="present">Hadir</option><option value="absent">Tidak hadir</option><option value="unmarked">Belum tercatat</option><option value="excused">Izin</option><option value="competition">Dispensasi</option></select></label><span id="attendance-count" class="mono"></span></div><div id="attendance-list"></div></section>`+
   section('Bukti kegiatan ekskul','Foto sebelum dan sesudah kegiatan untuk tanggal yang dipilih.')+reports(photos,isAdmin);
 }
-export function picket(state,items,isAdmin,canAdjust) {
+export function picket(state,items,isAdmin,canAdjust,swaps) {
   return heading('ELITE','Jadwal Piket','Pembagian petugas rutin setiap hari kerja.',
     isAdmin&&canAdjust?btn('Atur petugas sementara','picket-temporary','primary','calendar-days'):'')+
   `<section class="panel duty-book"><div class="tabs duty-days" aria-label="Hari piket">${days.map((day,i)=>`<button data-action="day:${i+1}" aria-pressed="${state.day===i+1}">${day}</button>`).join('')}</div>
     <div class="duty-roster">${section('Petugas hari '+days[state.day-1],items.length+' anggota terjadwal',isAdmin?btn('Tambah petugas rutin','picket-add','outline','plus'):'')}
-    ${isAdmin&&items.length?'<ul class="roster editable">'+items.map(x=>`<li><span class="avatar">${h(initials(x.full_name))}</span><span><strong>${h(x.full_name)}</strong><small>${h(memberStudy(x))}</small></span>${btn('Hapus','picket-remove:'+x.id,'outline')}</li>`).join('')+'</ul>':roster(items)}</div></section>`;
+    ${isAdmin&&items.length?'<ul class="roster editable">'+items.map(x=>`<li><span class="avatar">${h(initials(x.full_name))}</span><span><strong>${h(x.full_name)}</strong><small>${h(memberStudy(x))}</small></span>${btn('Hapus','picket-remove:'+x.id,'outline')}</li>`).join('')+'</ul>':roster(items)}</div></section>`+(swaps?swapPanel(swaps,isAdmin):'');
+}
+function swapPanel(swaps,admin){
+  const labels={pending:'Menunggu persetujuan',approved:'Disetujui',rejected:'Ditolak'};
+  return '<section class="panel">'+section('Tukar jadwal piket','Pertukaran berlaku satu kali untuk dua tanggal.',swaps.member_id?btn('Ajukan pertukaran','swap-request','primary'):'')+
+    (!swaps.member_id&&!admin?'<p>Minta admin menautkan username kamu ke petugas piket.</p>':'')+
+    (swaps.requests.length?'<ul class="roster">'+swaps.requests.map(r=>'<li><span><strong>'+h(r.requester)+' ↔ '+h(r.partner)+'</strong><small>'+h(r.requester)+' menggantikan '+h(r.partner)+' pada '+formatDate(r.partner_date)+'. '+h(r.partner)+' menggantikan '+h(r.requester)+' pada '+formatDate(r.own_date)+'.</small></span>'+badge(labels[r.state])+(admin&&r.state==='pending'?btn('Setujui','swap-approve:'+r.id,'primary')+btn('Tolak','swap-reject:'+r.id,'outline'):'')+'</li>').join('')+'</ul>':empty('Belum ada permintaan pertukaran.'))+'</section>';
 }
 const moreReports=items=>items.length>=24?`<div class="more-report">${btn('Muat laporan lainnya','more','outline')}</div>`:'';
 export function picketRecap(items){
@@ -153,7 +160,7 @@ export function picketRecap(items){
   return section('Rekap petugas',n+' hadir · '+items.filter(m=>m.status==='absent').length+' tidak hadir · '+items.filter(m=>!m.status).length+' belum dicatat')+
     (items.length?'<ul class="roster">'+items.map(m=>'<li><span><strong>'+h(m.full_name)+'</strong><small>'+h(memberStudy(m))+'</small></span>'+badge(m.status||'unmarked')+(m.temporary?' <small>Sementara</small>':'')+(m.method==='fingerprint'?' <small>Fingerprint</small>':'')+' <small>'+ (m.recorded_at?new Date(m.recorded_at).toLocaleTimeString('id-ID',{timeZone:'Asia/Jakarta',hour:'2-digit',minute:'2-digit'})+' WIB':'')+'</small></li>').join('')+'</ul>':empty('Belum ada petugas untuk tanggal ini.'));
 }
-export function picketAttendance(date,items,photos,admin,adjustments,canAdjust){
+export function picketAttendance(date,items,photos,admin,adjustments,canAdjust,canUpload){
   const day=new Date(date+'T12:00:00Z'),monday=new Date(day);
   monday.setUTCDate(day.getUTCDate()-day.getUTCDay()+1);
   const tabs=days.map((label,i)=>{
@@ -161,14 +168,14 @@ export function picketAttendance(date,items,photos,admin,adjustments,canAdjust){
     const iso=target.toISOString().slice(0,10);
     return '<button data-action="picketDate:'+iso+'" aria-pressed="'+(iso===date)+'">'+label+' '+target.getUTCDate()+'</button>';
   }).join('');
-  const canUpload=day.getUTCDay()>=1&&day.getUTCDay()<=5;
+
   const canManage=admin&&canAdjust;
   const changes=adjustments.length?section('Perubahan jadwal','')+`<ul class="roster">${adjustments.map(change=>{
     const details=change.from_date
       ?formatDate(change.from_date,true)+' → '+formatDate(change.to_date,true)
       :'Petugas tambahan · '+formatDate(change.to_date,true);
     return `<li><span><strong>${h(change.full_name)}</strong><small>${h(details)}</small></span>
-      ${canManage?btn('Batalkan','picket-adjustment-remove:'+change.id,'outline'):''}</li>`;
+      ${canManage&&!change.swap_id?btn('Batalkan','picket-adjustment-remove:'+change.id,'outline'):''}</li>`;
   }).join('')}</ul>`:'';
   return heading('PIKET','Absensi Piket',formatDate(date,true),
     (canManage?btn('Atur petugas sementara','picket-temporary','outline','calendar-days'):'')+
@@ -187,7 +194,7 @@ export function adminPanel(tab,data,user) {
   if(tab==='queue') return head+section('Antrean Foto','Laporan piket dan dokumentasi yang menunggu pemeriksaan.')+'<div class="ops-panel">'+reviewQueue(data)+'</div>'+moreReports(data);
   if(tab==='audit') return head+section('Riwayat Perubahan','30 tindakan admin terbaru yang tercatat.')+'<div class="ops-panel">'+recentActivity(data,true)+'</div>';
   if(tab==='members') return head+section('Daftar Anggota',user.owner_demo?'Anggota demo tersimpan di browser ini. Untuk daftar bersama di HP dan laptop, gunakan akun admin asli.':'Daftar anggota bersama untuk semua perangkat. Perubahan diperbarui otomatis.',btn('Tambah anggota','member','primary','plus'))+
-    (data.length?`<div class="table-wrap panel"><table><thead><tr><th>Anggota</th><th>Sumber data</th><th>Slot fingerprint</th><th>Tindakan</th></tr></thead><tbody>${data.map(m=>`<tr><td><strong>${h(m.full_name)}</strong><small>${h(memberStudy(m))}</small></td><td>${m.source==='register'?'Dari pendaftaran':'Ditambah admin'}<small>${m.username?'Akun login: '+h(m.username):'Tanpa akun login'}</small></td><td class="mono">${m.fingerprint_id??'Belum terdaftar'}</td><td>${m.lock_reason?btn('Selesaikan konsekuensi','unlock:'+m.id,'outline'):''}${(!user.owner_demo&&m.fingerprint_id==null?btn('Daftarkan sidik jari','enroll:'+m.id,'primary','fingerprint')+' ':'')+btn('Tautkan fingerprint','link:'+m.id,'outline','fingerprint')+' '+btn('Edit','editMember:'+m.id,'outline')+' '+btn('Hapus','removeMember:'+m.id,'outline')}</td></tr>`).join('')}</tbody></table></div>`:empty('Belum ada anggota.'));
+    (data.length?`<div class="table-wrap panel"><table><thead><tr><th>Anggota</th><th>Sumber data</th><th>Slot fingerprint</th><th>Tindakan</th></tr></thead><tbody>${data.map(m=>`<tr><td><strong>${h(m.full_name)}</strong><small>${h(memberStudy(m))}</small></td><td>${m.source==='register'?'Dari pendaftaran':'Ditambah admin'}<small>${m.username?'Akun login: '+h(m.username):m.picket_username?'Akun piket: '+h(m.picket_username):'Tanpa akun login'}</small></td><td class="mono">${m.fingerprint_id??'Belum terdaftar'}</td><td>${!user.owner_demo&&!m.user_id?btn('Tautkan akun piket','duty-account:'+m.id,'outline'):''}${m.lock_reason?btn('Selesaikan konsekuensi','unlock:'+m.id,'outline'):''}${(!user.owner_demo&&m.fingerprint_id==null?btn('Daftarkan sidik jari','enroll:'+m.id,'primary','fingerprint')+' ':'')+btn('Tautkan fingerprint','link:'+m.id,'outline','fingerprint')+' '+btn('Edit','editMember:'+m.id,'outline')+' '+btn('Hapus','removeMember:'+m.id,'outline')}</td></tr>`).join('')}</tbody></table></div>`:empty('Belum ada anggota.'));
   return head+section('Daftar akses akun','Periksa identitas pendaftar sebelum mengaktifkan akses.',btn('Aktifkan akun','invite','primary','users'))+
     `<div class="table-wrap panel"><table><thead><tr><th>Username</th><th>Peran</th><th>Akses</th><th>Tindakan</th></tr></thead><tbody>${data.map(u=>`<tr><td><strong>${h(u.username)}</strong><small>${h(u.name||'')}</small></td><td>${badge(u.role)}</td><td>${({pending:'Menunggu persetujuan',active:u.signed_in?'Aktif':'Diundang',inactive:'Nonaktif',disabled:'Diblokir'})[u.status||(u.is_active?'active':'inactive')]}</td><td>${u.role==='viewer'||u.id===user.id?btn('Kode pemulihan','recovery:'+u.id,'outline'):''} ${u.is_active&&u.id!==user.id?btn('Cabut akses','revoke:'+u.id,'outline'):(!u.is_active&&u.signed_in?btn(u.status==='pending'?'Setujui':'Aktifkan','approve:'+u.id,'primary'):'—')}</td></tr>`).join('')}</tbody></table></div>`;
 }

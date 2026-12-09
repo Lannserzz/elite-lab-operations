@@ -1,3 +1,4 @@
+import {dutyMember,registerSwaps} from './picket-swaps.js';
 import {evaluateLate} from './discipline.js';
 import { randomUUID } from 'node:crypto';
 import { join } from 'node:path';
@@ -150,6 +151,7 @@ export function registerRoutes(app,db,cfg) {
       throw fail(409,'Jadwal tidak dapat diubah setelah presensi anggota atau laporan foto tercatat.');
     }
   }
+  registerSwaps(app,db,checkPicketAdjustment);
   app.post('/api/picket-adjustments',admin,async(req,res)=>{
     const item=z.object({member_id:id,from_date:date.nullable(),to_date:date}).parse(req.body);
     const dates=[item.from_date,item.to_date].filter(Boolean);
@@ -173,8 +175,9 @@ export function registerRoutes(app,db,cfg) {
   app.delete('/api/picket-adjustments/:id',admin,async(req,res)=>{
     const adjustmentId=id.parse(req.params.id);
     await db.transaction(async tx=>{
-      const item=await first(tx,'SELECT member_id,from_date::text,to_date::text FROM picket_adjustments WHERE id=$1',adjustmentId);
+      const item=await first(tx,'SELECT member_id,from_date::text,to_date::text,swap_id FROM picket_adjustments WHERE id=$1',adjustmentId);
       if(!item) return;
+      if(item.swap_id)throw fail(409,'Kedua jadwal terikat pada pertukaran yang disetujui.');
       await first(tx,'SELECT id FROM members WHERE id=$1 FOR NO KEY UPDATE',item.member_id);
       await checkPicketAdjustment(tx,item);
       await rows(tx,'DELETE FROM picket_adjustments WHERE id=$1',adjustmentId);
@@ -214,10 +217,11 @@ export function registerRoutes(app,db,cfg) {
     if(weekday(day)<1||weekday(day)>5)throw fail(400,'Pilih hari kerja.');
     const roster=await picketRoster(db,day);
     const photos=await rows(db,reportQuery+" WHERE kind='piket' AND date=$1 ORDER BY id DESC",day);
-    const adjustments=await rows(db,`SELECT a.id,a.from_date::text,a.to_date::text,m.full_name
+    const adjustments=await rows(db,`SELECT a.id,a.swap_id,a.from_date::text,a.to_date::text,m.full_name
       FROM picket_adjustments a JOIN members m ON m.id=a.member_id
       WHERE a.from_date=$1 OR a.to_date=$1 ORDER BY lower(m.full_name),a.id`,day);
-    res.json({roster,photos,adjustments});
+    const member=await dutyMember(db,req.user);
+    res.json({roster,photos,adjustments,can_upload:roster.some(row=>row.member_id===member?.id)});
   });
   const attendanceCategories=['before','after'];
   const picketCategories=[...attendanceCategories,'group'];
@@ -267,7 +271,8 @@ export function registerRoutes(app,db,cfg) {
     const result=await db.transaction(async tx=>{
       await lockPicketDate(tx,day);
       const snapshot=await picketRoster(tx,day);
-      // Bukti tetap bisa diunggah Pelihat/Admin walau belum ada petugas terjadwal; bila ada jadwal, minimal satu petugas harus dipilih.
+      const member=await dutyMember(tx,req.user);
+      if(!snapshot.some(row=>row.member_id===member?.id))throw fail(403,'Hanya akun petugas yang terjadwal pada tanggal ini dapat mengunggah bukti.');
       if(snapshot.length&&!present.length)throw fail(400,'Pilih petugas yang hadir.');
       if(present.some(id=>!snapshot.some(m=>m.member_id===id)))throw fail(400,'Pilih petugas terjadwal.');
       const participants=snapshot.filter(m=>present.includes(m.member_id)).map(m=>m.full_name).join(', ')||'Tanpa petugas terjadwal';
@@ -286,7 +291,14 @@ export function registerRoutes(app,db,cfg) {
     const output=await encodePhoto(req.file);
     const key=randomUUID()+'.webp';
     const result=await db.transaction(async tx=>{
-        const snapshot=item.kind==='piket'?JSON.stringify(await datedPicket(tx,item.date)):null;
+        let snapshot=null;
+        if(item.kind==='piket'){
+          await lockPicketDate(tx,item.date);
+          const roster=await picketRoster(tx,item.date);
+          const member=await dutyMember(tx,req.user);
+          if(!roster.some(row=>row.member_id===member?.id))throw fail(403,'Hanya petugas terjadwal dapat mengunggah bukti piket.');
+          snapshot=JSON.stringify(roster);
+        }
         return first(tx,`INSERT INTO reports(kind,date,division,caption,photo_key,submitted_by_username,picket_snapshot,photo_data)
           VALUES ($1,$2,$3,$4,$5,$6,$7::jsonb,$8) RETURNING id`,item.kind,item.date,item.division??null,item.caption,key,req.user.username,snapshot,output);
       });
@@ -313,7 +325,7 @@ export function registerRoutes(app,db,cfg) {
     });
     res.json({id:reportId});
   });
-  app.get('/api/admin/members',admin,async(req,res)=>res.json(await rows(db,'SELECT m.*,u.username,u.status AS account_status FROM members m LEFT JOIN users u ON u.id=m.user_id WHERE m.is_active ORDER BY lower(m.division),lower(m.class_name),lower(m.full_name),m.id')));
+  app.get('/api/admin/members',admin,async(req,res)=>res.json(await rows(db,'SELECT m.*,(SELECT pu.username FROM picket_accounts p JOIN users pu ON pu.id=p.user_id WHERE p.member_id=m.id) AS picket_username,u.username,u.status AS account_status FROM members m LEFT JOIN users u ON u.id=m.user_id WHERE m.is_active ORDER BY lower(m.division),lower(m.class_name),lower(m.full_name),m.id')));
   // Daftar anggota dikelola admin dan terpisah dari akun login: menambah anggota tidak membuat akun atau kata sandi.
   app.post('/api/admin/members',admin,async(req,res)=>{
     const item=memberFields.parse(req.body);

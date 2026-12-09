@@ -245,3 +245,19 @@ CREATE TABLE IF NOT EXISTS attendance_policy (
 );
 
 INSERT INTO attendance_policy(id,cutoff,consequence) VALUES (1,'13:15','Hubungi admin ELITE untuk menyelesaikan konsekuensi keterlambatan.') ON CONFLICT (id) DO NOTHING;
+
+CREATE TABLE IF NOT EXISTS picket_accounts (
+  member_id integer PRIMARY KEY REFERENCES members(id),
+  user_id integer NOT NULL UNIQUE REFERENCES users(id)
+);
+CREATE TABLE IF NOT EXISTS picket_swaps (
+  id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  requester integer NOT NULL REFERENCES members(id),
+  partner integer NOT NULL REFERENCES members(id),
+  own_date date NOT NULL,
+  partner_date date NOT NULL,
+  state text NOT NULL DEFAULT 'pending' CHECK(state IN ('pending','approved','rejected')),
+  CHECK(requester<>partner AND own_date<>partner_date)
+);
+CREATE UNIQUE INDEX IF NOT EXISTS pending_picket_swap ON picket_swaps(requester,partner,own_date,partner_date) WHERE state='pending';
+ALTER TABLE picket_adjustments ADD COLUMN IF NOT EXISTS swap_id integer REFERENCES picket_swaps(id);

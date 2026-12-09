@@ -167,14 +167,7 @@ void loop() {
   }
   const bool canScan = (day >= 1 && day <= 5) ||
     (day == 6 && online && !saturdaySessionId.isEmpty() && millis() - saturdayPermitAt <= 12000);
-  if (!canScan) {
-    if (day == 6) {
-      fingerHeld = true;
-      pendingBody = "";
-    }
-    delay(45);
-    return;
-  }
+  if (!canScan && !pendingDiagnostic) pendingBody = "";
   if (!pendingBody.isEmpty() && millis() - scanAt >= 30000) {
     pendingBody = "";
     Serial.println("Scan kedaluwarsa. Periksa koneksi lalu tempel ulang.");
@@ -202,12 +195,13 @@ void loop() {
       } else if (image == FINGERPRINT_IMAGEFAIL) diagnostic = "poor_image";
       else diagnostic = "sensor_error";
 
+      if (!canScan && diagnostic == nullptr) diagnostic = "read_only";
       pendingDiagnostic = diagnostic != nullptr;
       String body = String("{\"device_id\":\"") + DEVICE_ID + "\",\"event_id\":\"" + eventId() + "\"";
-      if (day == 6) body += ",\"session_id\":\"" + saturdaySessionId + "\"";
+      if (day == 6 && !saturdaySessionId.isEmpty()) body += ",\"session_id\":\"" + saturdaySessionId + "\"";
       if (pendingDiagnostic) {
         pendingBody = body + ",\"status\":\"" + diagnostic + "\"}";
-        Serial.printf("Scan gagal: %s\n", diagnostic);
+        Serial.printf("Status scan: %s\n", diagnostic);
       } else {
         pendingBody = body + ",\"fingerprint_id\":" + sensor.fingerID + "}";
       }

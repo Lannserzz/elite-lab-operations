@@ -119,8 +119,9 @@ async function paint({replace=false,append=false,direction=null}={}) {
     output=attendance(state,items,admin,photos);
   }
   if(page==='piket'){
-    items=await api('/picket?day='+day);
-    output=picket(state,items,admin,!state.session.user.owner_demo);
+    const [members,swaps]=await Promise.all([api('/picket?day='+day),state.session.user.owner_demo?null:api('/picket-swaps')]);
+    items=members;
+    output=picket(state,items,admin,!state.session.user.owner_demo,swaps);
   }
   if(page==='absensipiket'){
     if(!state.picketDate){
@@ -134,7 +135,7 @@ async function paint({replace=false,append=false,direction=null}={}) {
       photos=(await demoEvidence(state.session.user.username)).filter(r=>r.kind==='piket'&&r.date===state.picketDate);
       if(photos.some(r=>r.present_ids))items=items.map(m=>({...m,status:photos.some(r=>r.present_ids?.includes(m.member_id))?'present':'absent',recorded_at:photos[0].created_at}));
     }
-    output=picketAttendance(state.picketDate,items,photos,admin,daily.adjustments||[],!state.session.user.owner_demo);
+    output=picketAttendance(state.picketDate,items,photos,admin,daily.adjustments||[],!state.session.user.owner_demo,state.session.user.owner_demo||daily.can_upload);
   }
   if(page==='dokumentasi'||(page==='admin'&&tab==='queue')) {
     const cursor=append&&state.photos.length?'&before='+state.photos.at(-1).id:'';
@@ -223,7 +224,7 @@ async function openAction(action,value) {
     const active=value==='open';
     await api('/attendance/session','PUT',{active});
     await paint();
-    notice(active?'Sesi fingerprint Sabtu dibuka.':'Sesi fingerprint Sabtu ditutup.');
+    notice(active?'Sesi presensi dibuka.':'Sesi presensi ditutup.');
     return;
   }
   if(action==='exportExcel'){
@@ -317,6 +318,21 @@ async function openAction(action,value) {
   if(action==='approve'&&item) showDialog('Aktifkan akun',`<p>Aktifkan akses <strong>${h(item.username)}</strong> sebagai ${item.role==='admin'?'Admin':'Pelihat'}? Pastikan kamu mengenal pemilik akun ini.</p>`,persist('/admin/users','POST',()=>({username:item.username,role:item.role})),'Aktifkan akses');
   if(action==='revoke'&&item) showDialog('Cabut akses akun',`<p>Akhiri semua sesi dan cabut akses <strong>${h(item.username)}</strong>?</p>`,persist('/admin/users/'+item.id,'DELETE',()=>null),'Cabut akses');
   if(action==='picket-remove'&&item) showDialog('Hapus jadwal petugas',`<p>Hapus <strong>${h(item.full_name)}</strong> dari jadwal hari ini?</p>`,persist('/picket/'+item.id,'DELETE',()=>null),'Hapus jadwal');
+  if(action==='duty-account'&&item&&isAdmin())showDialog('Tautkan akun piket',
+    '<p>Petugas: '+h(item.full_name)+'</p>'+field('Username akun aktif','<input name="username" value="'+h(item.picket_username||'')+'">')+'<p class="hint">Akun ini akan memakai jadwal petugas tersebut. Kosongkan untuk melepas tautan.</p>',
+    persist('/admin/members/'+item.id+'/picket-account','PUT',x=>({username:x.username})));
+  if(action==='swap-request'){
+    const lists=await Promise.all([1,2,3,4,5].map(day=>api('/picket?day='+day)));
+    const members=[...new Map(lists.flat().map(m=>[m.member_id,m])).values()];
+    const dateInput=name=>'<input required type="date" min="'+h(currentDate())+'" name="'+name+'">';
+    showDialog('Ajukan pertukaran piket',field('Tanggal jadwalmu',dateInput('own_date'))+
+      field('Teman yang bertukar','<select name="partner" required><option value="">Pilih petugas</option>'+members.map(m=>option(m.member_id,m.full_name+' · '+memberStudy(m))).join('')+'</select>')+
+      field('Tanggal jadwal teman',dateInput('partner_date')),persist('/picket-swaps','POST',x=>({...x,partner:Number(x.partner)})),'Kirim permintaan');
+  }
+  if(['swap-approve','swap-reject'].includes(action)&&isAdmin()){
+    const approve=action==='swap-approve';
+    showDialog(approve?'Setujui pertukaran':'Tolak pertukaran',approve?'Kedua petugas akan bertukar jadwal pada dua tanggal yang diajukan.':'Kedua petugas tetap mengikuti jadwal semula.',persist('/picket-swaps/'+value,'PATCH',()=>({state:approve?'approved':'rejected'})),approve?'Setujui':'Tolak');
+  }
   if(action==='picket-add') {
     const members=await api('/admin/members'),day=state.day;
     showDialog('Tambah petugas piket',field('Anggota',memberSelect(members)),persist('/picket','POST',x=>({day,member_id:Number(x.member_id)})));
@@ -674,7 +690,9 @@ setInterval(async()=>{
     }
     if(state.page==='absensipiket' && state.picketDate===overview.today && !state.session.user.owner_demo) {
       const date=state.picketDate,version=paintVersion;
-      const {roster}=await api('/picket-attendance?date='+date);
+      const daily=await api('/picket-attendance?date='+date);
+      if(version===paintVersion&&!dialog.open&&Boolean(document.querySelector('[data-action="upload:piket"]'))!==daily.can_upload){await paint();return;}
+      const {roster}=daily;
       if(version===paintVersion && state.page==='absensipiket' && state.picketDate===date && !dialog.open &&
          JSON.stringify(roster)!==JSON.stringify(state.items)) {
         state.items=roster;

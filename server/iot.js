@@ -24,13 +24,11 @@ export function iot(app,db,cfg) {
   app.post('/api/iot/scan-diagnostic',authorize,async(req,res)=>{
     const event=shape.extend({
       event_id:z.uuid(),session_id:z.uuid().optional(),
-      status:z.enum(['unrecognized','poor_image','sensor_error']),
+      status:z.enum(['unrecognized','poor_image','sensor_error','read_only']),
     }).parse(req.body);
     await db.transaction(async tx=>{
       await first(tx,'SELECT id FROM devices WHERE id=$1 FOR UPDATE',cfg.device);
-      const {date}=localDate();
-      if(weekday(date)===6 && !await saturdayScanAllowed(tx,cfg.device,date,event.session_id))
-        throw fail(403,'Admin belum mengaktifkan sesi fingerprint Sabtu atau sesi sudah berakhir.');
+      await rows(tx,'UPDATE devices SET last_seen=now() WHERE id=$1',cfg.device);
       await rows(tx,`INSERT INTO scan_events(device_id,event_id,response)
         VALUES($1,$2,$3) ON CONFLICT(device_id,event_id) DO NOTHING`,
         cfg.device,event.event_id,JSON.stringify({status:event.status}));
