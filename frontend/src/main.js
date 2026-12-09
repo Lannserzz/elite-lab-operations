@@ -85,7 +85,11 @@ async function paint({replace=false,append=false,direction=null}={}) {
   if(!state.session.user) return;
   const version=++paintVersion, page=state.page, admin=isAdmin(), tab=state.tab;
   const operational=page==='dashboard';
-  const [overview,insights]=await Promise.all([(direction&&state.overview?state.overview:api('/overview')),operational?api('/insights'):null]);
+  const [overview,insights,queue]=await Promise.all([
+    direction&&state.overview&&!operational?state.overview:api('/overview'),
+    operational?api('/insights'):null,
+    operational&&admin?api('/reports?pending=true'):[],
+  ]);
   if(version!==paintVersion) return;
   state.overview=overview;
   state.insights=insights;
@@ -98,16 +102,20 @@ async function paint({replace=false,append=false,direction=null}={}) {
   let output,items,photos,canLoadMore;
   if(page==='beranda') output=home(overview,admin);
   if(page==='dashboard') {
-    const queue=admin?(await api('/reports?pending=true')).slice(0,4):[];
-    output=dashboard(overview,state.session.user,queue,insights,state.period);
+    output=dashboard(overview,state.session.user,queue.slice(0,4),insights,state.period);
   }
   if(page==='absensi') {
     const date=state.date;
-    if(state.session.user.owner_demo){
-      [items,photos]=await Promise.all([api('/attendance?roster=true&date='+date),demoEvidence(state.session.user.username)]);
-      photos=photos.filter(report=>report.kind==='ekskul'&&report.date===date);
-    }else [items,photos]=await Promise.all([api('/attendance?roster=true&date='+date),api('/reports?kind=ekskul&date='+date)]);
-    state.latePolicy=state.session.user.owner_demo?{}:await api('/attendance-policy');
+    const demo=state.session.user.owner_demo;
+    const [roster,reports,policy]=await Promise.all([
+      api('/attendance?roster=true&date='+date),
+      demo?demoEvidence(state.session.user.username):api('/reports?kind=ekskul&date='+date),
+      demo?{}:api('/attendance-policy'),
+    ]);
+    if(version!==paintVersion)return;
+    items=roster;
+    photos=demo?reports.filter(report=>report.kind==='ekskul'&&report.date===date):reports;
+    state.latePolicy=policy;
     output=attendance(state,items,admin,photos);
   }
   if(page==='piket'){
@@ -611,11 +619,23 @@ async function refreshMembers(){
   }finally{fetchingMembers=false;}
 }
 document.addEventListener('visibilitychange',()=>refreshMembers().catch(()=>{}));
+let polling=false;
 setInterval(async()=>{
-  if(!state.session?.user||document.hidden||dialog.open||busy) return;
+  if(polling||!state.session?.user||document.hidden||dialog.open||busy) return;
+  polling=true;
+  const version=paintVersion;
   try {
     await refreshMembers();
-    const overview=await api('/overview');
+    const overview=await api('/overview').catch(error=>{
+      const panel=$('#device-status');
+      if(version===paintVersion&&panel){
+        panel.dataset.stale='true';
+        panel.querySelector('[data-device-state]').textContent='Status terbaru belum dapat dimuat';
+      }
+      throw error;
+    });
+    if(version!==paintVersion||!state.session?.user)return;
+    const previous=state.overview;
     const sessionChanged=JSON.stringify(overview.saturday_scan)!==JSON.stringify(state.overview?.saturday_scan);
     state.overview=overview;
     const sessionPanel=$('#saturday-scan');
@@ -626,7 +646,7 @@ setInterval(async()=>{
       if(element && value!==undefined) element.textContent=value;
     }
     const panel=$('#device-status');
-    if(panel&&isAdmin()){
+    if(panel&&isAdmin()&&(panel.dataset.stale||JSON.stringify(overview.device)!==JSON.stringify(previous?.device))){
       const history=panel.querySelector('details');
       const restoreFocus=history?.querySelector('summary')===document.activeElement;
       const scrollTop=history?.querySelector('ul')?.scrollTop||0;
@@ -639,18 +659,18 @@ setInterval(async()=>{
     if(activity) {
       const insights=await api('/insights');
       if(activity.isConnected) {
-        activity.innerHTML=recentActivity(insights.activity);
+        if(JSON.stringify(insights.activity)!==JSON.stringify(state.insights?.activity))activity.innerHTML=recentActivity(insights.activity);
         const chart=$('#attendance-trend');
         const selected=chart.querySelector('.trend-bar[aria-pressed=true]');
         const trendChanged=JSON.stringify(insights.trend)!==JSON.stringify(state.insights?.trend);
         if(trendChanged && !chart.contains(document.activeElement) && (!selected || selected.closest('.today-bar'))) chart.innerHTML=trendChart(insights.trend,state.period);
         state.insights=insights;
-        $('#today-roster').innerHTML=roster(overview.picket);
+        if(JSON.stringify(overview.picket)!==JSON.stringify(previous?.picket))$('#today-roster').innerHTML=roster(overview.picket);
       }
     }
     if(state.page==='absensi' && state.date===overview.today) {
       const date=state.date,items=await api('/attendance?roster=true&date='+date);
-      if(state.page==='absensi' && state.date===date && !dialog.open) {state.items=items;drawAttendance();}
+      if(state.page==='absensi' && state.date===date && !dialog.open && JSON.stringify(items)!==JSON.stringify(state.items)) {state.items=items;drawAttendance();}
     }
     if(state.page==='absensipiket' && state.picketDate===overview.today && !state.session.user.owner_demo) {
       const date=state.picketDate,version=paintVersion;
@@ -666,7 +686,7 @@ setInterval(async()=>{
       const session=await api('/session');
       if(!session.user) await getSession();
     } catch { /* Browser may be offline. */ }
-  }
+  } finally {polling=false;}
 },12000);
 applyMotion();
 getSession(true).catch(()=>{

@@ -166,7 +166,7 @@ td small {white-space:normal}
 ::view-transition-new(portal-content){animation-name:portal-arrive}
 @keyframes portal-leave{to{transform:translateX(var(--route-out))}}
 @keyframes portal-arrive{from{transform:translateX(var(--route-in))}to{transform:none}}
-.ui-enter{animation:ui-rise 240ms cubic-bezier(.2,.85,.25,1) backwards}
+.ui-enter{animation:ui-rise 160ms cubic-bezier(.2,.85,.25,1) backwards}
 @keyframes ui-rise{from{translate:0 var(--entry-distance,16px)}to{translate:0 0}}
 @media(prefers-reduced-motion:reduce){
   .ui-enter{animation-duration:140ms;animation-name:ui-settle}

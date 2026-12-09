@@ -84,7 +84,7 @@ const deviceTime=new Intl.DateTimeFormat('id-ID',{
   timeZone:'Asia/Jakarta',dateStyle:'medium',timeStyle:'medium',
 });
 export function devicePanel(device,historyOpen=false){
-  if(!device) return '';
+  if(!device)return '<section class="panel device-console" id="device-status"><h2>Monitor Perangkat</h2><p data-device-state>Perangkat belum terdaftar.</p></section>';
   const events=(device.events||[]).map(event=>{
     const [level,message]=event.type==='IN'&&event.mode==='piket'
       ?['Berhasil','Kehadiran piket tercatat']
@@ -94,15 +94,18 @@ export function devicePanel(device,historyOpen=false){
       <span class="device-event-level" data-level="${level}">${level}</span>
       <span><strong>${h(message)}</strong>${subject?'<small>'+h(subject)+'</small>':''}</span></li>`;
   });
-  const sensor=!device.online?'Menunggu perangkat':
-    device.sensor_ready===true?'Siap':device.sensor_ready===false?'Gagal terhubung · cek UART dan catu daya':'Belum dilaporkan';
+  const sensor=!device.online
+    ?(device.last_seen?'Koneksi terputus':'Menunggu koneksi pertama')
+    :device.sensor_ready===true?'Fingerprint terhubung'
+    :device.sensor_ready===false?'Sensor gagal terhubung':'Status sensor belum dilaporkan';
+  const level=!device.online||device.sensor_ready===false?'Gagal':device.sensor_ready===true?'Berhasil':'Info';
   return `<section class="panel device-console" id="device-status">
     <div class="ops-panel-head"><h2>Monitor Perangkat</h2>${badge(device.online?'Online':'Offline')}</div>
     <dl class="device-facts"><div><dt>Perangkat</dt><dd class="mono">${h(device.id)}</dd></div>
-    <div><dt>Sensor fingerprint</dt><dd>${sensor}</dd></div>
+    <div><dt>Sensor fingerprint</dt><dd class="device-event-level" data-device-state data-level="${level}">${sensor}</dd></div>
     <div><dt>Heartbeat terakhir</dt><dd>${device.last_seen?h(deviceTime.format(new Date(device.last_seen)))+' WIB':'Belum pernah'}</dd></div></dl>
-    <h3>Aktivitas terbaru</h3>
-    ${events.length?'<ul class="device-events">'+events[0]+'</ul>'+ (events.length>1?'<details class="device-history" '+(historyOpen?'open':'')+'><summary>Lihat riwayat ('+(events.length-1)+')</summary><ul class="device-events">'+events.slice(1).join('')+'</ul></details>':''):empty('Menunggu aktivitas dari perangkat.')}
+    <h3>Pemindaian terakhir</h3>
+    ${events.length?'<ul class="device-events">'+events[0]+'</ul>'+ (events.length>1?'<details class="device-history" '+(historyOpen?'open':'')+'><summary>Lihat riwayat ('+(events.length-1)+')</summary><ul class="device-events">'+events.slice(1).join('')+'</ul></details>':''):empty('Website belum menerima hasil pemindaian.')}
   </section>`;
 }
 export function saturdayScanPanel(session){
@@ -134,7 +137,7 @@ export function attendanceTable(items,isAdmin=false) {
 }
 export function attendance(state,items,isAdmin,photos) {
   return heading('PRESENSI','Absensi Anggota','Periksa kehadiran ekskul setiap Sabtu dan lihat catatan masuk atau pulang.',btn('Unduh Excel','exportExcel','outline')+(isAdmin&&!state.session.user.owner_demo?btn('Aturan terlambat','latePolicy','outline'):'')+(isAdmin?btn('Catat kehadiran','attendance','outline','plus'):'')+btn('Unggah bukti','upload:ekskul','primary','camera'))+
-  `<section class="panel attendance-ledger">${state.latePolicy?.cutoff?'<p><strong>Aturan keterlambatan</strong> · Batas hadir '+h(state.latePolicy.cutoff.slice(0,5))+' WIB. Setelah tiga keterlambatan dalam satu tahun kalender: '+h(state.latePolicy.consequence)+'</p>':''}<button class="filter-toggle" type="button" data-action="toggleFilters" aria-expanded="false" aria-controls="attendance-filters">Filter absensi</button><div class="filter" id="attendance-filters"><label>Tanggal <input id="attendance-date" type="date" value="${state.date}"></label><label>Cari anggota <input id="attendance-search" type="search" placeholder="Nama, kelas, atau jurusan" aria-label="Cari anggota" value="${h(state.attendanceSearch)}"></label><label>Status <select id="attendance-status"><option value="">Semua status</option><option value="present">Hadir</option><option value="absent">Tidak hadir</option><option value="unmarked">Belum tercatat</option><option value="excused">Izin</option><option value="competition">Dispensasi</option></select></label><span id="attendance-count" class="mono"></span></div><div id="attendance-list">${attendanceTable(items,isAdmin)}</div></section>`+
+  `<section class="panel attendance-ledger">${state.latePolicy?.cutoff?'<p><strong>Aturan keterlambatan</strong> · Batas hadir '+h(state.latePolicy.cutoff.slice(0,5))+' WIB. Setelah tiga keterlambatan dalam satu tahun kalender: '+h(state.latePolicy.consequence)+'</p>':''}<button class="filter-toggle" type="button" data-action="toggleFilters" aria-expanded="false" aria-controls="attendance-filters">Filter absensi</button><div class="filter" id="attendance-filters"><label>Tanggal <input id="attendance-date" type="date" value="${state.date}"></label><label>Cari anggota <input id="attendance-search" type="search" placeholder="Nama, kelas, atau jurusan" aria-label="Cari anggota" value="${h(state.attendanceSearch)}"></label><label>Status <select id="attendance-status"><option value="">Semua status</option><option value="present">Hadir</option><option value="absent">Tidak hadir</option><option value="unmarked">Belum tercatat</option><option value="excused">Izin</option><option value="competition">Dispensasi</option></select></label><span id="attendance-count" class="mono"></span></div><div id="attendance-list"></div></section>`+
   section('Bukti kegiatan ekskul','Foto sebelum dan sesudah kegiatan untuk tanggal yang dipilih.')+reports(photos,isAdmin);
 }
 export function picket(state,items,isAdmin,canAdjust) {
