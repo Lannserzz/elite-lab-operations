@@ -59,10 +59,15 @@ const heading=(label,title,subtitle,action='')=>`<div class="page-head"><div><p 
 const more=(label,slug)=>`<a class="ops-link" href="#/${slug}">${label} ${icon('chevron-right',16)}</a>`;
 
 export function home(o,admin,user,swaps) {
-  return `<section class="lab-cover"><div><p class="lab-label">Robotik SMKN 2 Surabaya</p><h1>Electronic<br>Innovation Center<span>.</span></h1><p class="lab-date">${formatDate(o.today,true)}</p><a class="btn primary" href="#/${admin?'dashboard':user.member_id?'absensipiket':'dokumentasi'}">${admin?'Buka dashboard':user.member_id?'Absensi piket':'Dokumentasi foto'} ${icon('arrow-right',17)}</a></div>${teamPhoto}</section>
-    ${admin||user.member_id?`<section class="home-duty"><div class="section-head"><h2>Piket hari ini</h2>${more('Lihat jadwal','piket')}</div>${roster(o.picket||[])}</section>`:''}
+  const destination=admin?'dashboard':user.member_id?'absensipiket':'dokumentasi';
+  const action=admin?'Buka dashboard':user.member_id?'Absensi piket':'Dokumentasi foto';
+  return `<section class="club-hero club-media"><video class="club-film" autoplay muted loop playsinline preload="metadata" poster="/elite-bersama.webp" aria-hidden="true" tabindex="-1"><source src="/kegiatan.mp4" type="video/mp4"></video>
+    <div class="club-intro"><p class="club-kicker"><i></i> Robotik SMKN 2 Surabaya</p><h1>Electronic<br>Innovation <em>Center.</em></h1><p class="club-lede">Ruang anggota ELITE untuk mengikuti kegiatan, melihat jadwal piket, dan melihat dokumentasi anggota.</p><a class="btn primary" href="#/${destination}">${icon(admin?'layout-dashboard':user.member_id?'calendar-days':'camera',17)} ${action}</a></div>
+    <div class="club-dateline">${icon('calendar-days',16)} ${formatDate(o.today,true)}</div></section>
     ${swaps?.requests.some(r=>r.partner_id===swaps.member_id&&r.state==='pending')?swapPanel(swaps,false):''}
-    ${admin||user.member_id?'<section class="home-section club-directory"><h2>Akses anggota</h2>'+quickNav(admin)+'</section>':section('Dokumentasi terbaru','')+reports(o.reports,false)}`;
+    ${admin||user.member_id?'<section class="home-section club-directory"><h2>Jelajahi portal</h2>'+quickNav(admin)+'</section>':section('Dokumentasi terbaru','')+reports(o.reports,false)}
+    ${programCards()}
+    ${admin||user.member_id?`<section class="home-duty"><div class="section-head"><h2>Piket hari ini</h2>${more('Lihat jadwal','piket')}</div>${roster(o.picket||[])}</section>`:''}`;
 }
 const deviceResults={
   read_only:['Berhasil','Sidik jari terbaca · presensi sedang ditutup'],
