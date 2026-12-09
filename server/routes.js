@@ -346,7 +346,7 @@ export function registerRoutes(app,db,cfg) {
     res.json({id:reportId});
   });
   app.get('/api/admin/members',admin,async(req,res)=>res.json(await rows(db,'SELECT m.*,(SELECT pu.username FROM picket_accounts p JOIN users pu ON pu.id=p.user_id WHERE p.member_id=m.id) AS picket_username,u.username,u.status AS account_status FROM members m LEFT JOIN users u ON u.id=m.user_id WHERE m.is_active ORDER BY lower(m.division),lower(m.class_name),lower(m.full_name),m.id')));
-  async function provisionMember(tx,memberId,name,existingUsername){
+  async function provisionMember(tx,memberId,name,existingUsername,credentials={}){
     if(existingUsername){
       const user=await first(tx,"SELECT id FROM users WHERE username=$1 AND role='viewer' AND status='active' AND NOT owner_demo FOR UPDATE",usernameField.parse(existingUsername));
       if(!user)throw fail(404,'Akun pengunjung aktif tidak ditemukan.');
@@ -355,10 +355,12 @@ export function registerRoutes(app,db,cfg) {
       await rows(tx,'UPDATE members SET user_id=$2 WHERE id=$1',memberId,user.id);
       return {id:memberId,username:existingUsername};
     }
-    const username='anggota.'+randomUUID().slice(0,12);
-    const password=token().slice(0,16);
+    const username=credentials.username??('anggota.'+randomUUID().slice(0,12));
+    if(username===cfg.adminUsername||username===cfg.demoUsername)throw fail(409,'Username sudah digunakan. Pilih username lain.');
+    const password=credentials.password??token().slice(0,16);
     const hash=await passwordHash(password);
-    const user=await first(tx,"INSERT INTO users(username,name,password_hash,role,status) VALUES($1,$2,$3,'viewer','active') RETURNING id",username,name,hash);
+    const user=await first(tx,"INSERT INTO users(username,name,password_hash,role,status) VALUES($1,$2,$3,'viewer','active') ON CONFLICT(username) DO NOTHING RETURNING id",username,name,hash);
+    if(!user)throw fail(409,'Username sudah digunakan. Pilih username lain.');
     await rows(tx,'UPDATE members SET user_id=$2 WHERE id=$1',memberId,user.id);
     return {id:memberId,username,password};
   }
@@ -371,10 +373,12 @@ export function registerRoutes(app,db,cfg) {
     res.status(201).json(created);
   });
   app.post('/api/admin/members/:id/account',admin,async(req,res)=>{
+    const credentials=z.object({username:usernameField.optional(),password:z.string().min(8).max(128).optional(),existing_username:usernameField.optional()}).parse(req.body??{});
+    if(credentials.existing_username&&(credentials.username||credentials.password))throw fail(400,'Pilih membuat akun baru atau menautkan akun yang sudah ada.');
     const result=await db.transaction(async tx=>{
       const member=await first(tx,'SELECT id,full_name,user_id FROM members WHERE id=$1 AND is_active FOR UPDATE',id.parse(req.params.id));
       if(!member||member.user_id||await first(tx,'SELECT 1 FROM picket_accounts WHERE member_id=$1',member.id))throw fail(409,'Anggota sudah memiliki akun atau tidak aktif.');
-      return provisionMember(tx,member.id,member.full_name,req.body?.existing_username);
+      return provisionMember(tx,member.id,member.full_name,credentials.existing_username,credentials);
     });
     res.status(201).json(result);
   });

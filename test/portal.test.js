@@ -242,6 +242,20 @@ test('Alur admin, pelihat, foto, dan sinkronisasi ESP32S',async t=>{
   assert.equal((await call('/admin/users',{cookie:generated.cookie})).status,403);
   assert.equal((await call('/auth/signin',{method:'POST',body:{username:'anggota.uji',password:'anggota-pass'}})).status,401);
   assert.equal((await call('/admin/members/'+memberId,{method:'DELETE',cookie:admin})).status,204);
+  const unlinked=(await call('/admin/members',{cookie:admin})).result.find(m=>!m.user_id&&!m.picket_username);
+  const accountPath='/admin/members/'+unlinked.id+'/account';
+  const credentials={username:'anggota.baru',password:'kata-sandi-anggota'};
+  assert.equal((await call(accountPath,{method:'POST',cookie:admin,body:{...credentials,username:'viewer'}})).status,409);
+  assert.equal((await call(accountPath,{method:'POST',cookie:admin,body:credentials})).status,201);
+  const linked=(await call('/admin/members',{cookie:admin})).result.find(m=>m.id===unlinked.id);
+  assert.equal(linked.username,credentials.username);
+  const recoveryPath='/admin/users/'+linked.user_id+'/recovery';
+  assert.equal((await call(recoveryPath,{method:'POST',body:{}})).status,401);
+  assert.equal((await call(recoveryPath,{method:'POST',cookie:viewer,body:{}})).status,403);
+  const issued=await call(recoveryPath,{method:'POST',cookie:admin,body:{}});
+  assert.equal(issued.status,200);
+  assert.ok(issued.result.recovery);
+  assert.equal((await call('/auth/signin',{method:'POST',body:credentials})).status,200);
   const account={study_group:'X RPL 1',username:'undangan.uji',password:'abcdefgh',name:'Anggota Uji'};
   const registered=await call('/auth/signup',{method:'POST',body:account});
   assert.equal(registered.status,201);
@@ -340,6 +354,7 @@ test('Alur admin, pelihat, foto, dan sinkronisasi ESP32S',async t=>{
   t.mock.timers.setTime(Date.parse('2026-12-05T03:00:00Z'));
   assert.equal((await heartbeat()).result.scan_enabled,false);
   assert.equal((await scan({body:{event_id:randomUUID(),session_id:reopened}})).status,403);
+
 
 });
 

@@ -259,7 +259,13 @@ async function openAction(action,value) {
     return;
   }
   if(action==='newAccount'&&item){
-    showDialog('Buat akun '+item.full_name,'<p>Username dan kata sandi akan ditampilkan sekali setelah akun dibuat.</p>',persist('/admin/members/'+item.id+'/account','POST',()=>({})));
+    const stem=item.full_name.toLowerCase().replace(/[^a-z0-9]+/g,'.').replace(/^\.+|\.+$/g,'').slice(0,24)||'anggota';
+    const suggested=stem+'.'+item.id;
+    showDialog('Buat akun '+item.full_name,
+      field('Username','<input name="username" required autocomplete="off" autocapitalize="none" spellcheck="false" minlength="3" maxlength="40" pattern="[A-Za-z0-9][A-Za-z0-9._\\-]{2,39}" value="'+h(suggested)+'">')+
+      field('Kata sandi awal (opsional)','<input name="password" type="password" autocomplete="new-password" minlength="8" maxlength="128" placeholder="Minimal 8 karakter">')+
+      '<p class="hint">Username bisa diubah. Kosongkan kata sandi untuk membuatnya otomatis.</p>',
+      persist('/admin/members/'+item.id+'/account','POST',v=>({username:v.username,password:v.password||undefined})),'Buat akun');
     return;
   }
   if(action==='changePassword'){
@@ -478,8 +484,8 @@ function syncTimes() {
   form.elements.check_out_time.disabled=!present;
   form.elements.check_in_time.required=present;
 }
-function showRecovery(code,temporary=false){
-  showDialog('Kode pemulihan', '<p>'+(temporary?'Sampaikan kode secara privat setelah identitas pemilik akun diperiksa. Berlaku 15 menit.':'Simpan kode sekali pakai ini di tempat pribadi untuk memulihkan akunmu.')+'</p><label>Kode pemulihan<input readonly value="'+h(code)+'" style="width:100%" /></label>'+btn('Sudah disimpan','close','primary'));
+function showRecovery(code,username=''){
+  showDialog(username?'Kode pemulihan · '+username:'Kode pemulihan', '<p>'+(username?'Sampaikan kode secara privat setelah identitas pemilik akun diperiksa. Berlaku 15 menit.':'Simpan kode sekali pakai ini di tempat pribadi untuk memulihkan akunmu.')+'</p><label>Kode pemulihan<input readonly value="'+h(code)+'" style="width:100%" /></label>'+btn('Sudah disimpan','close','primary'));
 }
 function renderAccount(mode) {
   root.innerHTML=login(state.session.demo,mode,state.session.approval);
@@ -559,9 +565,11 @@ document.addEventListener('click',async event=>{
     if(action==='recovery'){
       const person=state.items.find(p=>p.id===Number(value));
       if(!person)return;
-      showDialog('Pemulihan akun', '<p>Verifikasi identitas pemilik '+h(person.username)+' sebelum memberikan kode. Kode pengganti berlaku 15 menit.</p>'+btn('Buat kode','issueRecovery:'+value,'primary'));return;
+      busy=true;
+      const result=await api('/admin/users/'+person.id+'/recovery','POST',{});
+      showRecovery(result.recovery,person.username);
+      return;
     }
-    if(action==='issueRecovery'){busy=true;const result=await api('/admin/users/'+Number(value)+'/recovery','POST',{});showRecovery(result.recovery,true);return;}
     busy=true;
     if(action==='demoRole' && state.session.user?.owner_demo){
       await json('/demo/role/'+value,'POST',null);
