@@ -1,5 +1,5 @@
 const eliteLogo='/elite-logo.png';
-import { badge,btn,days,memberStudy,empty,formatDate,h,icon,initials,reports,robotSticker,roster,shortTime,tags } from './ui.js';
+import { badge,btn,days,memberStudy,empty,formatDate,h,icon,initials,reports,roster,shortTime,tags } from './ui.js';
 import { metricCards,operationsBoard,quickNav,recentActivity,reviewQueue } from './operations-view.js';
 
 export const pages=[
@@ -10,7 +10,6 @@ export const availablePages=admin=>admin?pages:pages.slice(0,-1);
 const logo=()=>'<img class="elite-wordmark" src="'+eliteLogo+'" width="540" height="180" alt="ELITE — Electronic Innovation Center">';
 const link=(slug,label,glyph,current)=>'<a href="#/'+slug+'" '+(slug===current?'aria-current="page"':'')+'>'+icon(glyph,18)+'<span>'+label+'</span>'+(slug===current?'<i></i>':'')+'</a>';
 function portalFooter(user) {
-  if(user) return `<footer class="member-footer"><a href="#/beranda" aria-label="Beranda ELITE">${logo()}</a><span>Robotik SMKN 2 Surabaya</span><a href="mailto:elitedrive10@gmail.com">Hubungi ELITE ${icon('mail',16)}</a><a href="https://www.instagram.com/official_elite10/" target="_blank" rel="noopener">@official_elite10</a></footer>`;
   return `<footer class="club-footer"><div class="footer-grid"><section><a class="footer-brand" href="#/beranda">${logo()}</a><p>Electronic Innovation Center (ELITE) adalah ekstrakurikuler robotik SMKN 2 Surabaya. Di sini, siswa belajar merancang, merakit, dan menguji robot bersama.</p></section>
     <nav aria-label="Navigasi footer"><h2>Navigasi</h2>${user?'':'<a href="#akun">Akun anggota</a><a href="#kegiatan">Kegiatan ELITE</a>'}${(user?availablePages(user.role==='admin'):[]).map(([route,title])=>`<a href="#/${route}">${title}</a>`).join('')}</nav>
     <section><h2>Temui kami</h2><address>Jl. Tentara Genie Pelajar No. 26, Petemon, Kecamatan Sawahan, Kota Surabaya, Jawa Timur 60252</address><a class="contact-link" href="https://www.google.com/maps/search/?api=1&amp;query=SMKN+2+Surabaya+Jl.+Tentara+Genie+Pelajar+No.+26" target="_blank" rel="noopener">Buka Google Maps ${icon('arrow-up-right',15)}</a></section>
@@ -38,16 +37,14 @@ const programs=[
   ['clipboard-check','Kehadiran','Telusuri status dan catatan presensi tiap pertemuan.'],
   ['camera','Dokumentasi','Temukan foto kegiatan dan perkembangan proyek anggota.']
 ];
-function programCards(showGuide=true){
-  return (showGuide?'<section class="field-guide" id="kegiatan"><h2>Kegiatan <span class="ink-highlight">ELITE</span></h2><div class="guide-grid">'+programs.map(([glyph,title,copy])=>'<article>'+icon(glyph,24)+'<h3>'+title+'</h3><p>'+copy+'</p></article>').join('')+'</div></section>':'')+'<section class="week-board"><h2>Pekan di <span class="ink-highlight">ELITE</span></h2><div class="week-grid">'+[...days,'Sabtu'].map((d,i)=>'<div><strong>'+d+'</strong><small>'+(i===5?'Absensi ekskul':'Piket')+'</small></div>').join('')+'</div></section>';
+function programCards(){
+  return '<section class="field-guide" id="kegiatan"><h2>Kegiatan ELITE</h2><div class="guide-grid">'+programs.map(([glyph,title,copy])=>'<article>'+icon(glyph,24)+'<h3>'+title+'</h3><p>'+copy+'</p></article>').join('')+'</div></section><section class="week-board"><h2>Pekan di ELITE</h2><div class="week-grid">'+[...days,'Sabtu'].map((d,i)=>'<div><strong>'+d+'</strong><small>'+(i===5?'Absensi ekskul':'Piket')+'</small></div>').join('')+'</div></section>';
 }
-function groupPhoto(){
-  return `<figure class="group-photo"><img src="/elite-bersama.webp" width="360" height="205" fetchpriority="high" alt="Foto bersama anggota ELITE di halaman SMKN 2 Surabaya"></figure>`;
-}
+const backgroundVideo='<video class="club-film" autoplay muted loop playsinline preload="metadata" poster="/elite-bersama.webp" aria-hidden="true" tabindex="-1"><source src="/kegiatan.mp4" type="video/mp4"></video>';
 export function login(demo,mode='signup',approval=false) {
   const signup=mode==='signup', reset=mode==='reset', owner=mode==='demo-signin';
   return `<main class="public-site" id="main" tabindex="-1"><header class="public-nav"><a href="#main" aria-label="ELITE">${logo()}</a><button class="btn outline" data-action="authMode:signin">Masuk</button></header>
-  <div class="public-body"><div class="public-grid"><section class="club-hero public-hero club-media"><div class="club-intro"><p class="club-kicker">${robotSticker}<span>Robotik SMKN 2 Surabaya</span></p><h1>Electronic<br>Innovation Center</h1><p class="club-lede">Portal anggota ekstrakurikuler robotik SMKN 2 Surabaya.</p></div>${groupPhoto()}
+  <div class="public-body"><div class="public-grid"><section class="club-hero public-hero club-media"><div class="club-intro"><p class="club-kicker"><i></i> Robotik SMKN 2 Surabaya</p><h1>Electronic<br>Innovation<br><em>Center.</em></h1><p class="club-lede">Dari meja rakit sampai uji coba, ini ruang kegiatan anggota robotik SMKN 2 Surabaya.</p></div>
   </section>
   <section class="auth-panel" id="akun"><div class="auth-tabs">${['signup','signin'].map((m,i)=>'<button type="button" aria-pressed="'+(m===mode)+'" data-action="authMode:'+m+'">'+['Daftar','Masuk'][i]+'</button>').join('')}</div>
   <h2>${signup?'Buat akun anggota':reset?'Pulihkan akun':owner?'Masuk ke demo':'Masuk ke ELITE'}</h2><p>${signup?''+(approval?'Daftarkan akunmu. Akun aktif setelah disetujui admin.':'Daftarkan akunmu. Setelah mendaftar, kamu bisa langsung masuk.')+'':reset?'Masukkan kode pemulihan yang kamu simpan saat mendaftar. Jika hilang, hubungi admin ELITE.':owner?'Gunakan kredensial demo pemilik. Perubahan anggota contoh tersimpan di browser ini.':'Gunakan username dan kata sandi yang sudah terdaftar.'}</p>
@@ -59,14 +56,14 @@ export function login(demo,mode='signup',approval=false) {
   ${mode==='signin'?btn('Lupa kata sandi?','authMode:reset','outline'):''}${!owner?btn('Masuk ke demo','authMode:demo-signin','outline'):''}</section></div>${programCards()}</div></main>${portalFooter(null)}`;
 }
 const section=(title,subtitle,action='')=>`<div class="section-head"><div><h2>${title}</h2><p>${subtitle}</p></div>${action}</div>`;
-const heading=(label,title,subtitle,action='')=>`<div class="page-head"><span class="route-symbol" aria-hidden="true">${robotSticker}</span><div><p class="eyebrow"><i></i> ${label}</p><h1><span class="ink-highlight">${title}</span></h1><p>${subtitle}</p></div>${action?'<div class="page-buttons">'+action+'</div>':''}</div>`;
+const heading=(label,title,subtitle,action='')=>`<div class="page-head"><div><p class="eyebrow"><i></i> ${label}</p><h1>${title}</h1><p>${subtitle}</p></div>${action}</div>`;
 const more=(label,slug)=>`<a class="ops-link" href="#/${slug}">${label} ${icon('chevron-right',16)}</a>`;
 
 export function home(o,admin) {
-  return `<section class="club-hero club-media"><div class="club-intro"><p class="club-kicker">${robotSticker}<span>Robotik SMKN 2 Surabaya</span></p><h1>Electronic<br>Innovation Center</h1><p class="club-lede">Cek presensi Sabtu, jadwal piket, dan foto kegiatan.</p><a class="btn primary" href="#/dashboard">${icon('layout-dashboard',17)} Buka dashboard</a></div>${groupPhoto()}
+  return `<section class="club-hero club-media">${backgroundVideo}<div class="club-intro"><p class="club-kicker"><i></i> Robotik SMKN 2 Surabaya</p><h1>Electronic<br>Innovation <em>Center.</em></h1><p class="club-lede">Ruang anggota ELITE untuk mengikuti kegiatan, melihat jadwal piket, dan melihat dokumentasi anggota.</p><a class="btn primary" href="#/dashboard">${icon('layout-dashboard',17)} Buka dashboard</a></div>
     
     <div class="club-dateline">${icon('calendar-days',16)} ${formatDate(o.today,true)}</div></section>
-    <section class="home-section club-directory"><h2>Akses <span class="ink-highlight">anggota</span></h2>${quickNav(admin)}</section>${programCards(false)}`;
+    <section class="home-section club-directory"><h2>Jelajahi portal</h2>${quickNav(admin)}</section>${programCards()}`;
 }
 const deviceResults={
   read_only:['Berhasil','Sidik jari terbaca · presensi sedang ditutup'],
@@ -128,8 +125,8 @@ export function dashboard(o,user,queue,insights,period) {
   const title=heading('OPERASIONAL','Dashboard',isAdmin?'Ringkasan kehadiran, piket hari ini, dan laporan yang menunggu pemeriksaan.':'Pantau absensi, petugas piket, dan aktivitas anggota.',`<span class="access-badge mono">${icon(isAdmin?'shield-check':'user-round',17)} ${isAdmin?'Admin':'Pelihat'}</span>`);
   const queueSection=isAdmin?`<section class="ops-panel dashboard-queue"><div class="ops-panel-head"><div><h2>Antrean Verifikasi Foto</h2><p>Cocokkan laporan dengan absensi dan jadwal piket.</p></div>${more('Panel Admin','admin')}</div>${reviewQueue(queue)}</section>`:'';
   const device=o.device;
-  const tasks=isAdmin?`<div class="dashboard-tasks">${saturdayScanPanel(o.saturday_scan)}${queueSection}</div>`:'';
-  return title+tasks+metricCards(o,isAdmin)+(isAdmin?devicePanel(device):'')+operationsBoard(o,insights,period);
+  const status=isAdmin?saturdayScanPanel(o.saturday_scan)+devicePanel(device):'';
+  return title+metricCards(o,isAdmin)+status+queueSection+operationsBoard(o,insights,period);
 }
 
 export function attendanceTable(items,isAdmin=false) {
@@ -138,15 +135,15 @@ export function attendanceTable(items,isAdmin=false) {
 }
 export function attendance(state,items,isAdmin,photos) {
   return heading('PRESENSI','Absensi Anggota','Periksa kehadiran ekskul setiap Sabtu dan lihat catatan masuk atau pulang.',btn('Unduh Excel','exportExcel','outline')+(isAdmin&&!state.session.user.owner_demo?btn('Aturan terlambat','latePolicy','outline'):'')+(isAdmin?btn('Catat kehadiran','attendance','outline','plus'):'')+btn('Unggah bukti','upload:ekskul','primary','camera'))+
-  `<section class="panel attendance-ledger">${state.latePolicy?.cutoff?'<p><strong>Aturan keterlambatan</strong> · Batas hadir '+h(state.latePolicy.cutoff.slice(0,5))+' WIB. Setelah tiga keterlambatan dalam satu tahun kalender: '+h(state.latePolicy.consequence)+'</p>':''}<button class="filter-toggle" type="button" data-action="toggleFilters" aria-expanded="false" aria-controls="attendance-filters">Filter absensi</button><div class="filter" id="attendance-filters"><label>Tanggal <input id="attendance-date" type="date" value="${state.date}"></label><label>Cari anggota <input id="attendance-search" type="search" placeholder="Nama, kelas, atau jurusan" aria-label="Cari anggota" value="${h(state.attendanceSearch)}"></label><label>Status <select id="attendance-status"><option value="">Semua status</option><option value="present">Hadir</option><option value="absent">Tidak hadir</option><option value="unmarked">Belum tercatat</option><option value="excused">Izin</option><option value="competition">Dispensasi</option></select></label><span id="attendance-count" class="mono"></span></div><div id="attendance-list"></div></section>`+
+  `<section class="panel">${state.latePolicy?.cutoff?'<p><strong>Aturan keterlambatan</strong> · Batas hadir '+h(state.latePolicy.cutoff.slice(0,5))+' WIB. Setelah tiga keterlambatan dalam satu tahun kalender: '+h(state.latePolicy.consequence)+'</p>':''}<div class="filter" id="attendance-filters"><label>Tanggal <input id="attendance-date" type="date" value="${state.date}"></label><label>Cari anggota <input id="attendance-search" type="search" placeholder="Nama, kelas, atau jurusan" aria-label="Cari anggota" value="${h(state.attendanceSearch)}"></label><label>Status <select id="attendance-status"><option value="">Semua status</option><option value="present">Hadir</option><option value="absent">Tidak hadir</option><option value="unmarked">Belum tercatat</option><option value="excused">Izin</option><option value="competition">Dispensasi</option></select></label><span id="attendance-count" class="mono"></span></div><div id="attendance-list"></div></section>`+
   section('Bukti kegiatan ekskul','Foto sebelum dan sesudah kegiatan untuk tanggal yang dipilih.')+reports(photos,isAdmin);
 }
 export function picket(state,items,isAdmin,canAdjust,swaps) {
   return heading('ELITE','Jadwal Piket','Pembagian petugas rutin setiap hari kerja.',
     isAdmin&&canAdjust?btn('Atur petugas sementara','picket-temporary','primary','calendar-days'):'')+
-  `<section class="panel duty-book"><div class="tabs duty-days" aria-label="Hari piket">${days.map((day,i)=>`<button data-action="day:${i+1}" aria-pressed="${state.day===i+1}">${day}</button>`).join('')}</div>
-    <div class="duty-roster">${section('Petugas hari '+days[state.day-1],items.length+' anggota terjadwal',isAdmin?btn('Tambah petugas rutin','picket-add','outline','plus'):'')}
-    ${isAdmin&&items.length?'<ul class="roster editable">'+items.map(x=>`<li><span class="avatar">${h(initials(x.full_name))}</span><span><strong>${h(x.full_name)}</strong><small>${h(memberStudy(x))}</small></span>${btn('Hapus','picket-remove:'+x.id,'outline')}</li>`).join('')+'</ul>':roster(items)}</div></section>`+(swaps?swapPanel(swaps,isAdmin):'');
+  `<section class="panel"><div class="tabs" aria-label="Hari piket">${days.map((day,i)=>`<button data-action="day:${i+1}" aria-pressed="${state.day===i+1}">${day}</button>`).join('')}</div>
+    ${section('Petugas hari '+days[state.day-1],items.length+' anggota terjadwal',isAdmin?btn('Tambah petugas rutin','picket-add','outline','plus'):'')}
+    ${isAdmin&&items.length?'<ul class="roster editable">'+items.map(x=>`<li><span class="avatar">${h(initials(x.full_name))}</span><span><strong>${h(x.full_name)}</strong><small>${h(memberStudy(x))}</small></span>${btn('Hapus','picket-remove:'+x.id,'outline')}</li>`).join('')+'</ul>':roster(items)}</section>`+(swaps?swapPanel(swaps,isAdmin):'');
 }
 function swapPanel(swaps,admin){
   const labels={pending:'Menunggu persetujuan',approved:'Disetujui',rejected:'Ditolak'};
@@ -180,17 +177,17 @@ export function picketAttendance(date,items,photos,admin,adjustments,canAdjust,c
   return heading('PIKET','Absensi Piket',formatDate(date,true),
     (canManage?btn('Atur petugas sementara','picket-temporary','outline','calendar-days'):'')+
     (canUpload?btn('Unggah bukti','upload:piket','primary','camera'):''))+
-    '<section class="panel duty-book"><div class="duty-controls"><label>Pilih tanggal <input type="date" id="picket-date" value="'+date+'"></label><div class="tabs">'+tabs+'</div></div><div class="duty-roster">'+
+    '<section class="panel"><label>Pilih tanggal <input type="date" id="picket-date" value="'+date+'"></label><div class="tabs">'+tabs+'</div>'+
     changes+'<div id="picket-recap">'+picketRecap(items)+'</div>'+
-    '</div></section>'+section('Bukti kegiatan','Foto sebelum, sesudah, dan foto bersama petugas.',canUpload?btn('Tambah foto bukti','upload:piket','primary','camera'):'')+reports(photos,admin);
+    '</section>'+section('Bukti kegiatan','Foto sebelum, sesudah, dan foto bersama petugas.',canUpload?btn('Tambah foto bukti','upload:piket','primary','camera'):'')+reports(photos,admin);
 }
 export function gallery(items,isAdmin) {
-  return heading('GALERI ELITE','Dokumentasi Foto','Arsip kegiatan dan sesi praktik bersama ELITE.',isAdmin?btn('Unggah dokumentasi','upload:dokumentasi','primary','camera'):'')+ (items.length?reports(items,isAdmin):`<section class="gallery-blank">${robotSticker}<h2>Album kegiatan</h2><p>Belum ada foto kegiatan ELITE di album ini.</p></section>`)+moreReports(items);
+  return heading('GALERI ELITE','Dokumentasi Foto','Arsip kegiatan dan sesi praktik bersama ELITE.',isAdmin?btn('Unggah dokumentasi','upload:dokumentasi','primary','camera'):'')+reports(items,isAdmin)+moreReports(items);
 }
 export function adminPanel(tab,data,user) {
   const tabs=[['queue','Verifikasi Foto'],['members','Daftar Anggota'],['users','Akses akun'],['audit','Riwayat Perubahan']];
   const head=heading('MANAJEMEN','Panel Admin','Kelola verifikasi, data anggota, dan akses portal.')+
-    '<div class="tabs admin-tabs" aria-label="Bagian admin">'+tabs.map(([key,label])=>`<button data-action="adminTab:${key}" aria-pressed="${tab===key}">${icon({queue:'camera',members:'users',users:'shield-check',audit:'activity'}[key],18)}${label}</button>`).join('')+'</div>';
+    '<div class="tabs admin-tabs" aria-label="Bagian admin">'+tabs.map(([key,label])=>`<button data-action="adminTab:${key}" aria-pressed="${tab===key}">${label}</button>`).join('')+'</div>';
   if(tab==='queue') return head+section('Antrean Foto','Laporan piket dan dokumentasi yang menunggu pemeriksaan.')+'<div class="ops-panel">'+reviewQueue(data)+'</div>'+moreReports(data);
   if(tab==='audit') return head+section('Riwayat Perubahan','30 tindakan admin terbaru yang tercatat.')+'<div class="ops-panel">'+recentActivity(data,true)+'</div>';
   if(tab==='members') return head+section('Daftar Anggota',user.owner_demo?'Anggota demo tersimpan di browser ini. Untuk daftar bersama di HP dan laptop, gunakan akun admin asli.':'Daftar anggota bersama untuk semua perangkat. Perubahan diperbarui otomatis.',btn('Tambah anggota','member','primary','plus'))+
