@@ -236,3 +236,10 @@ END $source$;
 ALTER TABLE picket_attendance ALTER COLUMN report_id DROP NOT NULL;
 ALTER TABLE picket_attendance ADD COLUMN IF NOT EXISTS method text NOT NULL DEFAULT 'manual' CHECK (method IN ('manual','fingerprint'));
 ALTER TABLE picket_attendance ADD COLUMN IF NOT EXISTS device_id text REFERENCES devices(id);
+
+ALTER TABLE members ADD COLUMN IF NOT EXISTS lock_reason text;
+ALTER TABLE attendances ADD COLUMN IF NOT EXISTS late_after time;
+ALTER TABLE attendances ADD COLUMN IF NOT EXISTS late_resolved boolean NOT NULL DEFAULT false;
+CREATE TABLE IF NOT EXISTS attendance_policy (
+ id integer PRIMARY KEY CHECK(id=1), cutoff time NOT NULL, consequence text NOT NULL
+);

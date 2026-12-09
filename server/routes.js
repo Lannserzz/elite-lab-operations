@@ -1,3 +1,4 @@
+import {evaluateLate} from './discipline.js';
 import { randomUUID } from 'node:crypto';
 import { join } from 'node:path';
 import multer from 'multer';
@@ -89,11 +90,26 @@ export function registerRoutes(app,db,cfg) {
     });
     res.json({active});
   });
+  app.get('/api/attendance-policy',async(req,res)=>res.json(await first(db,'SELECT cutoff,consequence FROM attendance_policy WHERE id=1')||{}));
+  app.put('/api/attendance-policy',admin,async(req,res)=>{
+    const policy=z.object({cutoff:time,consequence:z.string().trim().min(3).max(400)}).parse(req.body);
+    await rows(db,'INSERT INTO attendance_policy(id,cutoff,consequence) VALUES(1,$1,$2) ON CONFLICT(id) DO UPDATE SET cutoff=excluded.cutoff,consequence=excluded.consequence',policy.cutoff,policy.consequence);
+    res.sendStatus(204);
+  });
+  app.post('/api/admin/members/:id/unlock',admin,async(req,res)=>{
+    const memberId=id.parse(req.params.id);
+    if(req.body?.completed!==true)throw fail(400,'Konfirmasi penyelesaian konsekuensi.');
+    await db.transaction(async tx=>{
+      const m=await first(tx,'UPDATE members SET lock_reason=NULL WHERE id=$1 AND lock_reason IS NOT NULL RETURNING id',memberId);
+      if(!m)throw fail(409,'Anggota tidak sedang terkunci.');
+      await rows(tx,"UPDATE attendances SET late_resolved=true WHERE member_id=$1 AND status='present' AND check_in_time>late_after",memberId);
+    });res.sendStatus(204);
+  });
   app.get('/api/attendance',async(req,res)=>{
     const day=date.parse(req.query.date??localDate().date);
     if(req.query.roster!=='true'||weekday(day)!==6) return res.json(await rows(db,attendanceQuery,day));
     res.json(await rows(db,`SELECT a.id,m.id AS member_id,$1::date::text AS date,
-      a.check_in_time,a.check_out_time,a.method,a.notes,coalesce(a.status,'unmarked') AS status,
+      (SELECT count(*)::int FROM attendances v WHERE v.member_id=m.id AND v.status='present' AND v.check_in_time>v.late_after AND NOT v.late_resolved) AS late_count,a.late_after,m.lock_reason,a.check_in_time,a.check_out_time,a.method,a.notes,coalesce(a.status,'unmarked') AS status,
       m.full_name,m.class_name,m.division FROM members m
       LEFT JOIN attendances a ON a.member_id=m.id AND a.date=$1
       WHERE m.is_active OR a.id IS NOT NULL ORDER BY lower(m.division),lower(m.class_name),lower(m.full_name),m.id`,day));
@@ -109,6 +125,7 @@ export function registerRoutes(app,db,cfg) {
         VALUES ($1,$2,$3,$4,$5,$6,'manual') ON CONFLICT (member_id,date) DO UPDATE SET status=excluded.status,
         check_in_time=excluded.check_in_time,check_out_time=excluded.check_out_time,notes=excluded.notes,last_scan_at=NULL RETURNING id`,
         item.member_id,item.date,item.status,item.check_in_time,item.check_out_time,item.notes);
+      await evaluateLate(tx,item.member_id,item.date);
       await recordAdminChange(tx,req.user,'attendance_saved',saved.id,member.full_name+' · '+item.date+' · '+({present:'Hadir',absent:'Tidak hadir',excused:'Izin',competition:'Dispensasi'}[item.status]));
     });
     res.json({ok:true});

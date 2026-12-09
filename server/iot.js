@@ -1,3 +1,4 @@
+import {evaluateLate} from './discipline.js';
 import { timingSafeEqual } from 'node:crypto';
 import { z } from 'zod';
 import { first,rows,localDate,weekday } from './db.js';
@@ -66,12 +67,13 @@ export function iot(app,db,cfg) {
         if (stored.fingerprint_id!==scan.fingerprint_id) throw fail(409,'ID transaksi sudah dipakai.');
         return stored.response;
       }
-      const member=await first(tx,'SELECT id,full_name,class_name,division FROM members WHERE is_active AND fingerprint_device=$1 AND fingerprint_id=$2 FOR NO KEY UPDATE',cfg.device,scan.fingerprint_id);
+      const member=await first(tx,'SELECT id,full_name,class_name,division,lock_reason FROM members WHERE is_active AND fingerprint_device=$1 AND fingerprint_id=$2 FOR NO KEY UPDATE',cfg.device,scan.fingerprint_id);
       if (!member){
         const result={status:'unknown',message:'ID sidik jari belum ditautkan.'};
         await rows(tx,'INSERT INTO scan_events(device_id,event_id,fingerprint_id,response) VALUES($1,$2,$3,$4)',cfg.device,scan.event_id,scan.fingerprint_id,JSON.stringify(result));
         return result;
       }
+      if(member.lock_reason)throw fail(423,'Akun terkunci: '+member.lock_reason);
       if(weekday(date)>=1&&weekday(date)<=5) return picketScan(tx,member,date,scan);
       if(weekday(date)!==6){
         const result={status:'closed',name:member.full_name,message:'Presensi tutup pada Minggu WIB.'};
@@ -92,6 +94,7 @@ export function iot(app,db,cfg) {
         type='OUT';
         await rows(tx,'UPDATE attendances SET check_out_time=$3,last_scan_at=$4 WHERE member_id=$1 AND date=$2',member.id,date,time,now.toISOString());
       } else type='UNCHANGED';
+      if(type==='IN')await evaluateLate(tx,member.id,date);
       const result={status:'success',mode:'ekskul',name:member.full_name,type};
       await rows(tx,'INSERT INTO scan_events(device_id,event_id,fingerprint_id,response) VALUES ($1,$2,$3,$4)',cfg.device,scan.event_id,scan.fingerprint_id,JSON.stringify(result));
       return result;

@@ -215,6 +215,28 @@ test('Alur admin, pelihat, foto, dan sinkronisasi ESP32S',async t=>{
   assert.equal(audit.status,200);
   assert.deepEqual(audit.result.map(event=>event.action),['access_revoked','access_revoked','access_granted','attendance_saved','attendance_saved','attendance_saved','fingerprint_linked','report_revision','attendance_saved']);
   assert.ok(audit.result.every(event=>event.actor_username==='admin'));
+  const policy=await call('/attendance-policy',{method:'PUT',cookie:admin,body:{cutoff:'08:00',consequence:'Tugas dari pembina'}});
+  assert.equal(policy.status,204);
+  const lateUser={username:'uji.disiplin',password:'demo-password',name:'Uji Disiplin',study_group:'XI RPL 1'};
+  assert.equal((await call('/auth/signup',{method:'POST',body:lateUser})).status,201);
+  assert.equal((await call('/admin/users',{method:'POST',cookie:admin,body:{username:lateUser.username,role:'viewer'}})).status,201);
+  const target=(await call('/admin/members',{cookie:admin})).result.find(m=>m.username===lateUser.username).id;
+  assert.equal((await call('/admin/members/'+target+'/fingerprint',{method:'PATCH',cookie:admin,body:{fingerprint_id:231}})).status,200);
+  const existing=(await call('/auth/signin',{method:'POST',body:lateUser})).cookie;
+  for(const date of ['2026-11-07','2026-11-14','2026-11-14','2026-11-21']){
+    assert.equal((await call('/attendance',{method:'PUT',cookie:admin,body:{member_id:target,date,status:'present',check_in_time:'08:01',check_out_time:null,notes:''}})).status,200);
+  }
+  const locked=(await call('/admin/members',{cookie:admin})).result.find(m=>m.id===target);
+  assert.equal(locked.lock_reason,'Tugas dari pembina');
+  assert.equal((await call('/overview',{cookie:existing})).status,401);
+  assert.equal((await call('/auth/signin',{method:'POST',body:lateUser})).status,423);
+  await setSession(true);
+  const enabled=await heartbeat();
+  assert.equal((await scan({body:{fingerprint_id:231,session_id:enabled.result.session_id,event_id:randomUUID()}})).status,423);
+  assert.equal((await call('/admin/members/'+target+'/unlock',{method:'POST',cookie:admin,body:{completed:false}})).status,400);
+  assert.equal((await call('/admin/members/'+target+'/unlock',{method:'POST',cookie:admin,body:{completed:true}})).status,204);
+  assert.equal((await call('/auth/signin',{method:'POST',body:lateUser})).status,200);
+
   const saturdayEvidence=new FormData();
   saturdayEvidence.set('date','2026-11-27');
   for(const key of ['before','after']){

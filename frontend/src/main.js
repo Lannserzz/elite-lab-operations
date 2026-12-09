@@ -107,6 +107,7 @@ async function paint({replace=false,append=false,direction=null}={}) {
       [items,photos]=await Promise.all([api('/attendance?roster=true&date='+date),demoEvidence(state.session.user.username)]);
       photos=photos.filter(report=>report.kind==='ekskul'&&report.date===date);
     }else [items,photos]=await Promise.all([api('/attendance?roster=true&date='+date),api('/reports?kind=ekskul&date='+date)]);
+    state.latePolicy=state.session.user.owner_demo?{}:await api('/attendance-policy');
     output=attendance(state,items,admin,photos);
   }
   if(page==='piket'){
@@ -216,6 +217,20 @@ async function openAction(action,value) {
     await paint();
     notice(active?'Sesi fingerprint Sabtu dibuka.':'Sesi fingerprint Sabtu ditutup.');
     return;
+  }
+  if(action==='exportExcel'){
+    const {exportAttendance}=await import('./export-attendance.js');
+    await exportAttendance(state.date,state.items);return;
+  }
+  if(action==='latePolicy'){
+    const policy=await api('/attendance-policy');
+    showDialog('Aturan tiga keterlambatan',field('Batas hadir (WIB)','<input name="cutoff" type="time" required value="'+h(policy.cutoff?.slice(0,5))+'">')+
+      field('Konsekuensi yang harus diselesaikan','<textarea required minlength="3" maxlength="400" name="consequence">'+h(policy.consequence)+'</textarea>')+
+      '<p>Setelah tiga tanggal terlambat, akses portal dan scan dikunci sampai admin mengonfirmasi konsekuensi selesai.</p>',
+      persist('/attendance-policy','PUT',v=>v));return;
+  }
+  if(action==='unlock'&&item?.lock_reason){
+    showDialog('Buka akses '+item.full_name,'<p>'+h(item.lock_reason)+'</p><label><input name="completed" type="checkbox" required> Konsekuensi telah selesai</label>',persist('/admin/members/'+item.id+'/unlock','POST',()=>({completed:true})),'Buka akses');return;
   }
   if(action==='invite') {
     showDialog('Aktifkan akun',field('Username terdaftar','<input name="username" type="text" placeholder="anggota" required>')+

@@ -37,7 +37,7 @@ export function authentication(app,db,cfg) {
     if (!raw) return null;
     return await first(db,`SELECT u.id,u.username,u.name,u.owner_demo,CASE WHEN u.owner_demo THEN coalesce(s.view_role,u.role) ELSE u.role END AS role
       FROM sessions s JOIN users u ON u.id=s.user_id
-      WHERE s.token_hash=$1 AND s.expires_at > now() AND u.status='active'`,digest(raw)) ?? null;
+      WHERE s.token_hash=$1 AND s.expires_at > now() AND NOT EXISTS (SELECT 1 FROM members m WHERE m.user_id=u.id AND m.lock_reason IS NOT NULL) AND u.status='active'`,digest(raw)) ?? null;
   }
   app.get('/api/session',async(req,res)=>res.json({user:await current(req),demo:cfg.demo,device_id:cfg.device,approval:cfg.signupApproval}));
   app.post('/api/auth/logout',async(req,res)=>{await dropSession(req,res);res.sendStatus(204);});
@@ -94,6 +94,8 @@ export function authentication(app,db,cfg) {
     const actual=await derive(password,salt,64);
     const dedicated=req.path.endsWith('/demo-signin');
     if(!timingSafeEqual(actual,Buffer.from(expected,'hex')) || !user?.password_hash || (dedicated && !user.owner_demo)) throw fail(401,'Username atau kata sandi salah.');
+    const locked=await first(db,'SELECT lock_reason FROM members WHERE user_id=$1 AND lock_reason IS NOT NULL',user.id);
+    if(locked)throw fail(423,'Akun terkunci karena tiga keterlambatan. Konsekuensi: '+locked.lock_reason);
     if(user.status!=='active') throw fail(403,blocked[user.status] ?? blocked.disabled);
     // Akun demo selalu mulai sebagai Pelihat; tampilan Admin demo hanya data contoh.
     await openSession(req,res,user.id,user.owner_demo?'viewer':null);
