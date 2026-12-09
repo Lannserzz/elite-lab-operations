@@ -223,8 +223,9 @@ test('Alur admin, pelihat, foto, dan sinkronisasi ESP32S',async t=>{
   const target=(await call('/admin/members',{cookie:admin})).result.find(m=>m.username===lateUser.username).id;
   assert.equal((await call('/admin/members/'+target+'/fingerprint',{method:'PATCH',cookie:admin,body:{fingerprint_id:231}})).status,200);
   const existing=(await call('/auth/signin',{method:'POST',body:lateUser})).cookie;
-  for(const date of ['2026-11-07','2026-11-14','2026-11-14','2026-11-21']){
+  for(const date of ['2025-12-27','2026-11-07','2026-11-14','2026-11-14','2026-11-21']){
     assert.equal((await call('/attendance',{method:'PUT',cookie:admin,body:{member_id:target,date,status:'present',check_in_time:'08:01',check_out_time:null,notes:''}})).status,200);
+    if(date==='2026-11-14') assert.equal((await call('/overview',{cookie:existing})).status,200);
   }
   const locked=(await call('/admin/members',{cookie:admin})).result.find(m=>m.id===target);
   assert.equal(locked.lock_reason,'Tugas dari pembina');

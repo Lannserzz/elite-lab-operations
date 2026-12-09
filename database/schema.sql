@@ -243,3 +243,5 @@ ALTER TABLE attendances ADD COLUMN IF NOT EXISTS late_resolved boolean NOT NULL 
 CREATE TABLE IF NOT EXISTS attendance_policy (
  id integer PRIMARY KEY CHECK(id=1), cutoff time NOT NULL, consequence text NOT NULL
 );
+
+INSERT INTO attendance_policy(id,cutoff,consequence) VALUES (1,'13:15','Hubungi admin ELITE untuk menyelesaikan konsekuensi keterlambatan.') ON CONFLICT (id) DO NOTHING;

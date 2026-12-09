@@ -109,7 +109,7 @@ export function registerRoutes(app,db,cfg) {
     const day=date.parse(req.query.date??localDate().date);
     if(req.query.roster!=='true'||weekday(day)!==6) return res.json(await rows(db,attendanceQuery,day));
     res.json(await rows(db,`SELECT a.id,m.id AS member_id,$1::date::text AS date,
-      (SELECT count(*)::int FROM attendances v WHERE v.member_id=m.id AND v.status='present' AND v.check_in_time>v.late_after AND NOT v.late_resolved) AS late_count,a.late_after,m.lock_reason,a.check_in_time,a.check_out_time,a.method,a.notes,coalesce(a.status,'unmarked') AS status,
+      (SELECT count(*)::int FROM attendances v WHERE v.member_id=m.id AND v.status='present' AND v.check_in_time>v.late_after AND NOT v.late_resolved AND extract(year FROM v.date)=extract(year FROM $1::date)) AS late_count,a.late_after,m.lock_reason,a.check_in_time,a.check_out_time,a.method,a.notes,coalesce(a.status,'unmarked') AS status,
       m.full_name,m.class_name,m.division FROM members m
       LEFT JOIN attendances a ON a.member_id=m.id AND a.date=$1
       WHERE m.is_active OR a.id IS NOT NULL ORDER BY lower(m.division),lower(m.class_name),lower(m.full_name),m.id`,day));
