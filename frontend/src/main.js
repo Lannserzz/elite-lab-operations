@@ -195,7 +195,7 @@ async function navigate(first=false) {
   try {
     if(!first && $('#main')){
       updateNavigation(next);
-      $('#main').innerHTML='<header class="page-head"><h1>'+h(pages.find(([key])=>key===next)[1])+'</h1></header>';
+      $('#main').innerHTML='<header class="page-head"><h1>'+h(pages.find(([key])=>key===next)[1])+'</h1></header><p class="route-progress" role="status">Memuat data…</p>';
       window.scrollTo(0,0);
     }
     await paint({replace:first,direction:!first});

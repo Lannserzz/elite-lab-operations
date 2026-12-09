@@ -10,6 +10,7 @@ export const availablePages=admin=>admin?pages:pages.slice(0,-1);
 const logo=()=>'<img class="elite-wordmark" src="'+eliteLogo+'" width="540" height="180" alt="ELITE — Electronic Innovation Center">';
 const link=(slug,label,glyph,current)=>'<a href="#/'+slug+'" '+(slug===current?'aria-current="page"':'')+'>'+icon(glyph,18)+'<span>'+label+'</span>'+(slug===current?'<i></i>':'')+'</a>';
 function portalFooter(user) {
+  if(user) return `<footer class="member-colophon"><a href="#/beranda" aria-label="Beranda ELITE">${logo()}</a><span>Robotik SMKN 2 Surabaya</span><nav aria-label="Kontak organisasi"><a href="https://elite-rho.vercel.app/">Profil ELITE</a><a href="https://www.instagram.com/official_elite10/">Instagram</a><a href="mailto:elitedrive10@gmail.com">Kontak</a></nav></footer>`;
   return `<footer class="club-footer"><div class="footer-grid"><section><a class="footer-brand" href="#/beranda">${logo()}</a><p>Electronic Innovation Center (ELITE) adalah ekstrakurikuler robotik SMKN 2 Surabaya. Di sini, siswa belajar merancang, merakit, dan menguji robot bersama.</p></section>
     <nav aria-label="Navigasi footer"><h2>Navigasi</h2>${user?'':'<a href="#akun">Akun anggota</a><a href="#kegiatan">Kegiatan ELITE</a>'}${(user?availablePages(user.role==='admin'):[]).map(([route,title])=>`<a href="#/${route}">${title}</a>`).join('')}</nav>
     <section><h2>Temui kami</h2><address>Jl. Tentara Genie Pelajar No. 26, Petemon, Kecamatan Sawahan, Kota Surabaya, Jawa Timur 60252</address><a class="contact-link" href="https://www.google.com/maps/search/?api=1&amp;query=SMKN+2+Surabaya+Jl.+Tentara+Genie+Pelajar+No.+26" target="_blank" rel="noopener">Buka Google Maps ${icon('arrow-up-right',15)}</a></section>
@@ -40,12 +41,11 @@ const programs=[
 function programCards(){
   return '<section class="field-guide" id="kegiatan"><h2>Kegiatan ELITE</h2><div class="guide-grid">'+programs.map(([glyph,title,copy])=>'<article>'+icon(glyph,24)+'<h3>'+title+'</h3><p>'+copy+'</p></article>').join('')+'</div></section><section class="week-board"><h2>Pekan di ELITE</h2><div class="week-grid">'+[...days,'Sabtu'].map((d,i)=>'<div><strong>'+d+'</strong><small>'+(i===5?'Absensi ekskul':'Piket')+'</small></div>').join('')+'</div></section>';
 }
-const backgroundVideo='<video class="club-film" autoplay muted loop playsinline preload="metadata" poster="/elite-bersama.webp" aria-hidden="true" tabindex="-1"><source src="/kegiatan.mp4" type="video/mp4"></video>';
+const teamPhoto='<figure class="team-print"><img src="/elite-bersama.webp" width="360" height="205" alt="Foto bersama tim ELITE di SMKN 2 Surabaya"><figcaption>Tim robotik · SMKN 2 Surabaya</figcaption></figure>';
 export function login(demo,mode='signup',approval=false) {
   const signup=mode==='signup', reset=mode==='reset', owner=mode==='demo-signin';
   return `<main class="public-site" id="main" tabindex="-1"><header class="public-nav"><a href="#main" aria-label="ELITE">${logo()}</a><button class="btn outline" data-action="authMode:signin">Masuk</button></header>
-  <div class="public-body"><div class="public-grid"><section class="club-hero public-hero club-media"><div class="club-intro"><p class="club-kicker"><i></i> Robotik SMKN 2 Surabaya</p><h1>Electronic<br>Innovation<br><em>Center.</em></h1><p class="club-lede">Dari meja rakit sampai uji coba, ini ruang kegiatan anggota robotik SMKN 2 Surabaya.</p></div>
-  </section>
+  <div class="public-body"><div class="public-grid"><section class="public-cover"><div><p class="lab-label">Robotik SMKN 2 Surabaya</p><h1>Electronic<br>Innovation Center<span>.</span></h1></div>${teamPhoto}</section>
   <section class="auth-panel" id="akun"><div class="auth-tabs">${['signup','signin'].map((m,i)=>'<button type="button" aria-pressed="'+(m===mode)+'" data-action="authMode:'+m+'">'+['Daftar','Masuk'][i]+'</button>').join('')}</div>
   <h2>${signup?'Buat akun anggota':reset?'Pulihkan akun':owner?'Masuk ke demo':'Masuk ke ELITE'}</h2><p>${signup?''+(approval?'Daftarkan akunmu. Akun aktif setelah disetujui admin.':'Daftarkan akunmu. Setelah mendaftar, kamu bisa langsung masuk.')+'':reset?'Masukkan kode pemulihan yang kamu simpan saat mendaftar. Jika hilang, hubungi admin ELITE.':owner?'Gunakan kredensial demo pemilik. Perubahan anggota contoh tersimpan di browser ini.':'Gunakan username dan kata sandi yang sudah terdaftar.'}</p>
   <form id="account-form" data-mode="${mode}">${signup?'<label>Nama lengkap<input name="name" autocomplete="name" required minlength="2" maxlength="120"></label>':''}
@@ -55,15 +55,14 @@ export function login(demo,mode='signup',approval=false) {
   ${signup||reset?'<small>Gunakan minimal 8 karakter.</small>':''}<p role="status" class="auth-message"></p><button type="submit" class="btn primary">${signup?'Daftar akun':reset?'Simpan kata sandi baru':'Masuk'} ${icon('arrow-right',16)}</button></form>
   ${mode==='signin'?btn('Lupa kata sandi?','authMode:reset','outline'):''}${!owner?btn('Masuk ke demo','authMode:demo-signin','outline'):''}</section></div>${programCards()}</div></main>${portalFooter(null)}`;
 }
-const section=(title,subtitle,action='')=>`<div class="section-head"><div><h2>${title}</h2><p>${subtitle}</p></div>${action}</div>`;
-const heading=(label,title,subtitle,action='')=>`<div class="page-head"><div><p class="eyebrow"><i></i> ${label}</p><h1>${title}</h1><p>${subtitle}</p></div>${action}</div>`;
+const section=(title,subtitle,action='')=>`<div class="section-head"><div><h2>${title}</h2><p>${subtitle}</p></div>${action?'<div class="page-actions">'+action+'</div>':''}</div>`;
+const heading=(label,title,subtitle,action='')=>`<div class="page-head"><div><p class="eyebrow"><i></i> ${label}</p><h1>${title}</h1><p>${subtitle}</p></div>${action?'<div class="page-actions">'+action+'</div>':''}</div>`;
 const more=(label,slug)=>`<a class="ops-link" href="#/${slug}">${label} ${icon('chevron-right',16)}</a>`;
 
 export function home(o,admin) {
-  return `<section class="club-hero club-media">${backgroundVideo}<div class="club-intro"><p class="club-kicker"><i></i> Robotik SMKN 2 Surabaya</p><h1>Electronic<br>Innovation <em>Center.</em></h1><p class="club-lede">Ruang anggota ELITE untuk mengikuti kegiatan, melihat jadwal piket, dan melihat dokumentasi anggota.</p><a class="btn primary" href="#/dashboard">${icon('layout-dashboard',17)} Buka dashboard</a></div>
-    
-    <div class="club-dateline">${icon('calendar-days',16)} ${formatDate(o.today,true)}</div></section>
-    <section class="home-section club-directory"><h2>Jelajahi portal</h2>${quickNav(admin)}</section>${programCards()}`;
+  return `<section class="lab-cover"><div><p class="lab-label">Robotik SMKN 2 Surabaya</p><h1>Electronic<br>Innovation Center<span>.</span></h1><p class="lab-date">${formatDate(o.today,true)}</p><a class="btn primary" href="#/dashboard">Buka dashboard ${icon('arrow-right',17)}</a></div>${teamPhoto}</section>
+    <section class="home-duty"><div class="section-head"><h2>Piket hari ini</h2>${more('Lihat jadwal','piket')}</div>${roster(o.picket||[])}</section>
+    <section class="home-section club-directory"><h2>Akses anggota</h2>${quickNav(admin)}</section>`;
 }
 const deviceResults={
   read_only:['Berhasil','Sidik jari terbaca · presensi sedang ditutup'],
@@ -125,8 +124,8 @@ export function dashboard(o,user,queue,insights,period) {
   const title=heading('OPERASIONAL','Dashboard',isAdmin?'Ringkasan kehadiran, piket hari ini, dan laporan yang menunggu pemeriksaan.':'Pantau absensi, petugas piket, dan aktivitas anggota.',`<span class="access-badge mono">${icon(isAdmin?'shield-check':'user-round',17)} ${isAdmin?'Admin':'Pelihat'}</span>`);
   const queueSection=isAdmin?`<section class="ops-panel dashboard-queue"><div class="ops-panel-head"><div><h2>Antrean Verifikasi Foto</h2><p>Cocokkan laporan dengan absensi dan jadwal piket.</p></div>${more('Panel Admin','admin')}</div>${reviewQueue(queue)}</section>`:'';
   const device=o.device;
-  const status=isAdmin?saturdayScanPanel(o.saturday_scan)+devicePanel(device):'';
-  return title+metricCards(o,isAdmin)+status+queueSection+operationsBoard(o,insights,period);
+  const status=isAdmin?`<div class="dashboard-stations"><div>${saturdayScanPanel(o.saturday_scan)}${queueSection}</div>${devicePanel(device)}</div>`:'';
+  return title+metricCards(o,isAdmin)+status+operationsBoard(o,insights,period);
 }
 
 export function attendanceTable(items,isAdmin=false) {
