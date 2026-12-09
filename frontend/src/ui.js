@@ -27,18 +27,19 @@ export function evidenceViews(kind){
 }
 export function evidenceImages(r){
   const layout=r.kind==='ekskul'?' attendance-evidence':'';
-  return '<div class="evidence-strip'+layout+'">'+evidenceViews(r.kind).map(([key,label])=>{
+  return '<div class="evidence-strip'+layout+'">'+evidenceViews(r.kind).map(([key,category])=>{
+    const label=r.evidence_member_id&&key==='group'?'Selfie':category;
     const local=r.demoImages?.[key];
     const urls=local?(Array.isArray(local)?local:[local]):Array.from({length:r.photo_counts?.[key]||1},
       (_,index)=>r.photo_url+'?view='+key+(index?'&position='+(index+1):''));
     return '<figure><figcaption>'+label+(urls.length>1?' · '+urls.length+' foto':'')+'</figcaption>'+
       urls.map((url,index)=>{
         const caption=label+(urls.length>1?' '+(index+1):'');
-        return '<a href="'+h(url)+'" data-evidence><img loading="lazy" src="'+h(url)+'" alt="'+h(caption)+'"></a>';
+        return '<a href="'+h(url)+'" data-evidence><img loading="lazy" src="'+h(local?url:url+'&size=thumb')+'" alt="'+h(caption)+'"></a>';
       }).join('')+'</figure>';
   }).join('')+'</div>';
 }
 export function reports(items,isAdmin=false) {
   if(!items.length) return empty('Belum ada laporan foto.');
-  return '<div class="report-grid">'+items.map(r=>'<article class="report">'+(r.participants||r.kind==='ekskul'?evidenceImages(r):'<button class="report-image" type="button" data-action="photo:'+r.id+'" aria-label="Buka foto '+h(r.caption)+'"><img src="'+h(r.photo_url)+'" loading="lazy" width="480" height="260" alt="'+h(r.caption)+'"></button>')+'<div class="report-body"><div class="report-meta"><span>'+h(r.kind==='piket'?'Piket':r.kind==='ekskul'?'Ekskul Sabtu':r.division)+'</span><span>'+formatDate(r.date)+'</span></div><h3>'+h(r.caption)+'</h3>'+(r.participants?'<p>Petugas: '+h(r.participants)+'</p>':'')+'<small>Diunggah oleh '+h(r.uploader_name||r.submitted_by_username)+'</small><div class="report-status">'+badge(r.verification_status)+(isAdmin&&!r.demoImages&&r.verification_status==='pending'?btn('Periksa','review:'+r.id,'outline','shield-check'):'')+'</div>'+(r.verification_note?'<p class="note">'+h(r.verification_note)+'</p>':'')+'</div></article>').join('')+'</div>';
+  return '<div class="report-grid">'+items.map(r=>'<article class="report">'+(r.participants||r.kind==='ekskul'?evidenceImages(r):'<button class="report-image" type="button" data-action="photo:'+r.id+'" aria-label="Buka foto '+h(r.caption)+'"><img src="'+h(r.photo_url)+'?size=thumb" data-full="'+h(r.photo_url)+'" loading="lazy" width="480" height="260" alt="'+h(r.caption)+'"></button>')+'<div class="report-body"><div class="report-meta"><span>'+h(r.kind==='piket'?'Piket':r.kind==='ekskul'?'Ekskul Sabtu':r.division)+'</span><span>'+formatDate(r.date)+'</span></div><h3>'+h(r.caption)+'</h3>'+(r.participants?'<p>Petugas: '+h(r.participants)+'</p>':'')+'<small>Diunggah oleh '+h(r.uploader_name||r.submitted_by_username)+'</small><div class="report-status">'+badge(r.verification_status)+(isAdmin&&!r.demoImages&&r.verification_status==='pending'?btn('Periksa','review:'+r.id,'outline','shield-check'):'')+'</div>'+(r.verification_note?'<p class="note">'+h(r.verification_note)+'</p>':'')+'</div></article>').join('')+'</div>';
 }

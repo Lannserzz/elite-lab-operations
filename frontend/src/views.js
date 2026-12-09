@@ -6,13 +6,13 @@ export const pages=[
   ['beranda','Beranda','house'],['dashboard','Dashboard','layout-dashboard'],['absensi','Absensi Anggota','fingerprint'],
   ['piket','Jadwal Piket','calendar-days'],['absensipiket','Absensi Piket','calendar-days'],['dokumentasi','Dokumentasi Foto','camera'],['admin','Panel Admin','shield-check'],
 ];
-export const availablePages=admin=>admin?pages:pages.slice(0,-1);
+export const availablePages=user=>pages.filter(([route])=>user?.role==='admin'||(user?.member_id||user?.owner_demo? !['admin','dashboard'].includes(route):['beranda','dokumentasi'].includes(route)));
 const logo=()=>'<img class="elite-wordmark" src="'+eliteLogo+'" width="540" height="180" alt="ELITE — Electronic Innovation Center">';
 const link=(slug,label,glyph,current)=>'<a href="#/'+slug+'" '+(slug===current?'aria-current="page"':'')+'>'+icon(glyph,18)+'<span>'+label+'</span>'+(slug===current?'<i></i>':'')+'</a>';
 function portalFooter(user) {
   if(user) return `<footer class="member-colophon"><a href="#/beranda" aria-label="Beranda ELITE">${logo()}</a><span>Robotik SMKN 2 Surabaya</span><nav aria-label="Kontak organisasi"><a href="https://elite-rho.vercel.app/">Profil ELITE</a><a href="https://www.instagram.com/official_elite10/">Instagram</a><a href="mailto:elitedrive10@gmail.com">Kontak</a></nav></footer>`;
   return `<footer class="club-footer"><div class="footer-grid"><section><a class="footer-brand" href="#/beranda">${logo()}</a><p>Electronic Innovation Center (ELITE) adalah ekstrakurikuler robotik SMKN 2 Surabaya. Di sini, siswa belajar merancang, merakit, dan menguji robot bersama.</p></section>
-    <nav aria-label="Navigasi footer"><h2>Navigasi</h2>${user?'':'<a href="#akun">Akun anggota</a><a href="#kegiatan">Kegiatan ELITE</a>'}${(user?availablePages(user.role==='admin'):[]).map(([route,title])=>`<a href="#/${route}">${title}</a>`).join('')}</nav>
+    <nav aria-label="Navigasi footer"><h2>Navigasi</h2>${user?'':'<a href="#akun">Akun anggota</a><a href="#kegiatan">Kegiatan ELITE</a>'}${(user?availablePages(user):[]).map(([route,title])=>`<a href="#/${route}">${title}</a>`).join('')}</nav>
     <section><h2>Temui kami</h2><address>Jl. Tentara Genie Pelajar No. 26, Petemon, Kecamatan Sawahan, Kota Surabaya, Jawa Timur 60252</address><a class="contact-link" href="https://www.google.com/maps/search/?api=1&amp;query=SMKN+2+Surabaya+Jl.+Tentara+Genie+Pelajar+No.+26" target="_blank" rel="noopener">Buka Google Maps ${icon('arrow-up-right',15)}</a></section>
     <section><h2>Hubungi ELITE</h2><a class="footer-social" href="mailto:elitedrive10@gmail.com">${icon('mail',17)} elitedrive10@gmail.com</a><a class="footer-social" href="https://www.instagram.com/official_elite10/" target="_blank" rel="noopener">${icon('camera',17)} @official_elite10</a></section></div>
     <div class="footer-base">© Electronic Innovation Center <span>SMKN 2 Surabaya</span></div></footer>`;
@@ -22,14 +22,14 @@ export function shell(user,demo,current) {
   return `<div class="layout">
     <aside class="sidebar" id="sidebar"><a class="brand" href="#/beranda" aria-label="ELITE Beranda">${logo()}</a>
       <p class="nav-caption mono">RUANG KERJA</p>
-      <nav aria-label="Navigasi utama">${pages.slice(0,-1).map(x=>link(...x,current)).join('')}</nav>
+      <nav aria-label="Navigasi utama">${availablePages(user).filter(([key])=>key!=='admin').map(x=>link(...x,current)).join('')}</nav>
       ${user.role==='admin'?'<p class="nav-caption mono manage">MANAJEMEN</p><nav aria-label="Manajemen">'+link(...pages.at(-1),current)+'</nav>':''}
     </aside>
     <div class="workspace"><header class="topbar">
       <button class="menu icon-button" aria-controls="sidebar" aria-expanded="false" data-action="menu" aria-label="Buka menu">${icon('menu')}</button>
       <a class="mobile-brand" href="#/beranda" aria-label="ELITE Beranda">${logo()}</a><div class="crumb"><span>Ruang kerja</span>${icon('chevron-right',14)}<strong>${label}</strong></div>
       <div class="top-right"><button class="search-trigger" type="button" data-action="command" aria-label="Cari halaman">${icon('search',17)}<span>Cari halaman</span></button>
-      ${user.owner_demo?btn(user.role==='viewer'?'Ke Admin':'Ke Pelihat','demoRole:'+(user.role==='viewer'?'admin':'viewer'),'outline demo-switch','users'):''}<details class="account"><summary><span class="profile-avatar">${h(initials(user.name||user.username))}</span><span class="account-text"><strong>${h(user.name||user.username)}</strong><small>${user.role==='admin'?'Admin':'Pelihat'}</small></span>${icon('chevron-down',15)}</summary><div class="account-menu"><span>${h(user.username)}</span>${user.owner_demo?btn(user.role==='viewer'?'Lihat sebagai Admin':'Lihat sebagai Pelihat','demoRole:'+(user.role==='viewer'?'admin':'viewer'),'outline','users'):''}${btn('Keluar','logout','outline','log-out')}</div></details></div>
+      ${user.owner_demo?btn(user.role==='viewer'?'Ke Admin':'Ke Pelihat','demoRole:'+(user.role==='viewer'?'admin':'viewer'),'outline demo-switch','users'):''}<details class="account"><summary><span class="profile-avatar">${h(initials(user.name||user.username))}</span><span class="account-text"><strong>${h(user.name||user.username)}</strong><small>${user.super_admin?'Super Admin':user.role==='admin'?'Admin':user.member_id?'Anggota':'Pengunjung'}</small></span>${icon('chevron-down',15)}</summary><div class="account-menu"><span>${h(user.username)}</span>${user.owner_demo?btn(user.role==='viewer'?'Lihat sebagai Admin':'Lihat sebagai Pelihat','demoRole:'+(user.role==='viewer'?'admin':'viewer'),'outline','users'):''}${user.owner_demo?'':btn('Ubah kata sandi','changePassword','outline')}${btn('Keluar','logout','outline','log-out')}</div></details></div>
     </header><main id="main" tabindex="-1" class="content"></main>${portalFooter(user)}</div></div>`;
 }
 
@@ -42,27 +42,27 @@ function programCards(){
   return '<section class="field-guide" id="kegiatan"><h2>Kegiatan ELITE</h2><div class="guide-grid">'+programs.map(([glyph,title,copy])=>'<article>'+icon(glyph,24)+'<h3>'+title+'</h3><p>'+copy+'</p></article>').join('')+'</div></section><section class="week-board"><h2>Pekan di ELITE</h2><div class="week-grid">'+[...days,'Sabtu'].map((d,i)=>'<div><strong>'+d+'</strong><small>'+(i===5?'Absensi ekskul':'Piket')+'</small></div>').join('')+'</div></section>';
 }
 const teamPhoto='<figure class="team-print"><img src="/elite-bersama.webp" width="360" height="205" alt="Foto bersama tim ELITE di SMKN 2 Surabaya"><figcaption>Tim robotik · SMKN 2 Surabaya</figcaption></figure>';
-export function login(demo,mode='signup',approval=false) {
+export function login(demo,mode='signin',approval=false,initial=false) {
   const signup=mode==='signup', reset=mode==='reset', owner=mode==='demo-signin';
   return `<main class="public-site" id="main" tabindex="-1"><header class="public-nav"><a href="#main" aria-label="ELITE">${logo()}</a><button class="btn outline" data-action="authMode:signin">Masuk</button></header>
   <div class="public-body"><div class="public-grid"><section class="public-cover"><div><p class="lab-label">Robotik SMKN 2 Surabaya</p><h1>Electronic<br>Innovation Center<span>.</span></h1></div>${teamPhoto}</section>
   <section class="auth-panel" id="akun"><div class="auth-tabs">${['signup','signin'].map((m,i)=>'<button type="button" aria-pressed="'+(m===mode)+'" data-action="authMode:'+m+'">'+['Daftar','Masuk'][i]+'</button>').join('')}</div>
-  <h2>${signup?'Buat akun anggota':reset?'Pulihkan akun':owner?'Masuk ke demo':'Masuk ke ELITE'}</h2><p>${signup?''+(approval?'Daftarkan akunmu. Akun aktif setelah disetujui admin.':'Daftarkan akunmu. Setelah mendaftar, kamu bisa langsung masuk.')+'':reset?'Masukkan kode pemulihan yang kamu simpan saat mendaftar. Jika hilang, hubungi admin ELITE.':owner?'Gunakan kredensial demo pemilik. Perubahan anggota contoh tersimpan di browser ini.':'Gunakan username dan kata sandi yang sudah terdaftar.'}</p>
-  <form id="account-form" data-mode="${mode}">${signup?'<label>Nama lengkap<input name="name" autocomplete="name" required minlength="2" maxlength="120"></label>':''}
-  ${signup?'<label>Kelas dan jurusan<input name="study_group" required maxlength="50" placeholder="Contoh: X RPL 1"></label>':''}
+  <h2>${signup?'Daftar':reset?'Pulihkan akun':owner?'Masuk ke demo':'Masuk ke ELITE'}</h2><p>${signup?''+(approval?'Daftarkan akunmu. Akun aktif setelah disetujui admin.':'Daftarkan akunmu. Setelah mendaftar, kamu bisa langsung masuk.')+'':reset?'Masukkan kode pemulihan yang kamu simpan saat mendaftar. Jika hilang, hubungi admin ELITE.':owner?'Gunakan kredensial demo pemilik. Perubahan anggota contoh tersimpan di browser ini.':'Gunakan username dan kata sandi yang sudah terdaftar.'}</p>
+  <form id="account-form" method="post" data-mode="${mode}">${signup?'<label>Nama lengkap<input name="name" autocomplete="name" required minlength="2" maxlength="120"></label>':''}
   <label>Username<input type="text" name="username" autocomplete="username" required minlength="3" maxlength="40"></label>
   ${reset?'<label>Kode pemulihan<input name="code" autocomplete="off" required maxlength="100"></label>':''}<label>${reset?'Kata sandi baru':'Kata sandi'}<input type="password" name="password" autocomplete="${signup||reset?'new-password':'current-password'}" required minlength="${signup||reset?8:1}" maxlength="128"></label>
-  ${signup||reset?'<small>Gunakan minimal 8 karakter.</small>':''}<p role="status" class="auth-message"></p><button type="submit" class="btn primary">${signup?'Daftar akun':reset?'Simpan kata sandi baru':'Masuk'} ${icon('arrow-right',16)}</button></form>
+  ${signup||reset?'<small>Gunakan minimal 8 karakter.</small>':''}<p role="status" class="auth-message"></p><button type="submit" class="btn primary" ${initial?'disabled':''}>${signup?'Daftar akun':reset?'Simpan kata sandi baru':'Masuk'} ${icon('arrow-right',16)}</button></form>
   ${mode==='signin'?btn('Lupa kata sandi?','authMode:reset','outline'):''}${!owner?btn('Masuk ke demo','authMode:demo-signin','outline'):''}</section></div>${programCards()}</div></main>${portalFooter(null)}`;
 }
 const section=(title,subtitle,action='')=>`<div class="section-head"><div><h2>${title}</h2><p>${subtitle}</p></div>${action?'<div class="page-actions">'+action+'</div>':''}</div>`;
 const heading=(label,title,subtitle,action='')=>`<div class="page-head"><div><p class="eyebrow"><i></i> ${label}</p><h1>${title}</h1><p>${subtitle}</p></div>${action?'<div class="page-actions">'+action+'</div>':''}</div>`;
 const more=(label,slug)=>`<a class="ops-link" href="#/${slug}">${label} ${icon('chevron-right',16)}</a>`;
 
-export function home(o,admin) {
-  return `<section class="lab-cover"><div><p class="lab-label">Robotik SMKN 2 Surabaya</p><h1>Electronic<br>Innovation Center<span>.</span></h1><p class="lab-date">${formatDate(o.today,true)}</p><a class="btn primary" href="#/dashboard">Buka dashboard ${icon('arrow-right',17)}</a></div>${teamPhoto}</section>
-    <section class="home-duty"><div class="section-head"><h2>Piket hari ini</h2>${more('Lihat jadwal','piket')}</div>${roster(o.picket||[])}</section>
-    <section class="home-section club-directory"><h2>Akses anggota</h2>${quickNav(admin)}</section>`;
+export function home(o,admin,user,swaps) {
+  return `<section class="lab-cover"><div><p class="lab-label">Robotik SMKN 2 Surabaya</p><h1>Electronic<br>Innovation Center<span>.</span></h1><p class="lab-date">${formatDate(o.today,true)}</p><a class="btn primary" href="#/${admin?'dashboard':user.member_id?'absensipiket':'dokumentasi'}">${admin?'Buka dashboard':user.member_id?'Absensi piket':'Dokumentasi foto'} ${icon('arrow-right',17)}</a></div>${teamPhoto}</section>
+    ${admin||user.member_id?`<section class="home-duty"><div class="section-head"><h2>Piket hari ini</h2>${more('Lihat jadwal','piket')}</div>${roster(o.picket||[])}</section>`:''}
+    ${swaps?.requests.some(r=>r.partner_id===swaps.member_id&&r.state==='pending')?swapPanel(swaps,false):''}
+    ${admin||user.member_id?'<section class="home-section club-directory"><h2>Akses anggota</h2>'+quickNav(admin)+'</section>':section('Dokumentasi terbaru','')+reports(o.reports,false)}`;
 }
 const deviceResults={
   read_only:['Berhasil','Sidik jari terbaca · presensi sedang ditutup'],
@@ -107,17 +107,10 @@ export function devicePanel(device,historyOpen=false){
 }
 export function saturdayScanPanel(session){
   if(!session) return '';
-  const status=session.active?'Aktif':'Ditutup';
-  const help=session.available
-    ?(session.active?'Fingerprint menerima presensi selama sesi berlangsung.':'Buka sesi saat kegiatan dimulai agar fingerprint dapat menerima presensi.')
-    :'Status koneksi dan hasil pemindaian tersedia di Monitor Perangkat.';
-  const details=session.active&&session.opened_at
-    ?'<p class="hint">Dibuka oleh '+h(session.opened_by)+' · '+h(deviceTime.format(new Date(session.opened_at)))+' WIB</p>':'';
-  return `<section class="panel" id="saturday-scan"><div class="ops-panel-head">
-    <h2>Sesi presensi ekskul</h2>${badge(status)}</div><p>${help}</p>${details}
-    ${session.available?btn(session.active?'Tutup sesi fingerprint':'Buka sesi fingerprint',
-      'saturday-scan:'+(session.active?'close':'open'),session.active?'outline':'primary'):''}
-    </section>`;
+  const step=!session.active?'open':!session.started_at?'start':!session.checkout_open?'checkout':'close';
+  const labels={open:'Buka absensi masuk',start:'Mulai materi',checkout:'Buka absensi pulang',close:'Tutup sesi'};
+  const status={open:'Ditutup',start:'Absensi masuk',checkout:'Materi berlangsung',close:'Absensi pulang'};
+  return `<section class="panel" id="saturday-scan"><h2>Presensi Sabtu</h2>${badge(status[step])}<p>${session.started_at?'Materi dimulai '+h(deviceTime.format(new Date(session.started_at)))+' WIB.':session.available?'Waktu mulai materi menjadi batas hadir.':'Tersedia pada Sabtu WIB.'}</p>${session.available?btn(labels[step],'saturday-scan:'+step,'primary'):''}</section>`;
 }
 export function dashboard(o,user,queue,insights,period) {
   const isAdmin=user.role==='admin';
@@ -128,18 +121,18 @@ export function dashboard(o,user,queue,insights,period) {
   return title+metricCards(o,isAdmin)+status+operationsBoard(o,insights,period);
 }
 
-export function attendanceTable(items,isAdmin=false) {
+export function attendanceTable(items,isAdmin=false,today='') {
   return items.length?`<div class="table-wrap attendance-wrap"><table><thead><tr><th>Anggota</th><th>Masuk</th><th>Pulang</th><th>Status</th><th>Sumber</th>${isAdmin?'<th>Tindakan</th>':''}</tr></thead>
-  <tbody>${items.map(a=>`<tr><td><div class="table-person"><span class="avatar">${h(initials(a.full_name))}</span><span><strong>${h(a.full_name)}</strong><small>${h(memberStudy(a))}${a.notes?' · '+h(a.notes):''}</small></span></div></td><td class="mono">${shortTime(a.check_in_time)}</td><td class="mono">${shortTime(a.check_out_time)}</td><td>${badge(a.status)}${a.status==='present'&&a.late_after&&a.check_in_time>a.late_after?' <small>Terlambat · batas '+h(a.late_after.slice(0,5))+' WIB</small>':''}${a.late_count?'<small>'+Number(a.late_count)+'/3 pelanggaran aktif</small>':''}${a.lock_reason?'<small>Terkunci · '+h(a.lock_reason)+'</small>':''}</td><td>${a.method?badge(a.method==='manual'?'Manual':'Fingerprint'):'—'}</td>${isAdmin?'<td>'+btn('Koreksi','attendance:'+a.member_id,'outline')+'</td>':''}</tr>`).join('')}</tbody></table></div>`:empty('Belum ada catatan absensi untuk tanggal ini.');
+  <tbody>${items.map(a=>`<tr><td><div class="table-person"><span class="avatar">${h(initials(a.full_name))}</span><span><strong>${h(a.full_name)}</strong><small>${h(memberStudy(a))}${a.notes?' · '+h(a.notes):''}</small></span></div></td><td class="mono">${shortTime(a.check_in_time)}</td><td class="mono">${shortTime(a.check_out_time)}</td><td>${badge(a.status)}${a.early_leave?' <small>Izin pulang awal · '+h(a.early_leave)+'</small>':''}${a.status==='present'&&a.late_after&&a.check_in_time>a.late_after?' <small>Terlambat · batas '+h(a.late_after.slice(0,5))+' WIB</small>':''}${a.late_count?'<small>'+Number(a.late_count)+'/3 pelanggaran aktif</small>':''}${a.lock_reason?'<small>Terkunci · '+h(a.lock_reason)+'</small>':''}</td><td>${a.method?badge(a.method==='manual'?'Manual':'Fingerprint'):'—'}</td>${isAdmin?'<td>'+btn('Koreksi','attendance:'+a.member_id,'outline')+(a.date===today&&a.status==='present'&&!a.check_out_time&&!a.early_leave?btn('Izin pulang awal','earlyLeave:'+a.member_id,'outline'):'')+'</td>':''}</tr>`).join('')}</tbody></table></div>`:empty('Belum ada catatan absensi untuk tanggal ini.');
 }
 export function attendance(state,items,isAdmin,photos) {
-  return heading('PRESENSI','Absensi Anggota','Periksa kehadiran ekskul setiap Sabtu dan lihat catatan masuk atau pulang.',btn('Unduh Excel','exportExcel','outline')+(isAdmin&&!state.session.user.owner_demo?btn('Aturan terlambat','latePolicy','outline'):'')+(isAdmin?btn('Catat kehadiran','attendance','outline','plus'):'')+btn('Unggah bukti','upload:ekskul','primary','camera'))+
-  `<section class="panel">${state.latePolicy?.cutoff?'<p><strong>Aturan keterlambatan</strong> · Batas hadir '+h(state.latePolicy.cutoff.slice(0,5))+' WIB. Setelah tiga keterlambatan dalam satu tahun kalender: '+h(state.latePolicy.consequence)+'</p>':''}<div class="filter" id="attendance-filters"><label>Tanggal <input id="attendance-date" type="date" value="${state.date}"></label><label>Cari anggota <input id="attendance-search" type="search" placeholder="Nama, kelas, atau jurusan" aria-label="Cari anggota" value="${h(state.attendanceSearch)}"></label><label>Status <select id="attendance-status"><option value="">Semua status</option><option value="present">Hadir</option><option value="absent">Tidak hadir</option><option value="unmarked">Belum tercatat</option><option value="excused">Izin</option><option value="competition">Dispensasi</option></select></label><span id="attendance-count" class="mono"></span></div><div id="attendance-list"></div></section>`+
+  return heading('PRESENSI','Absensi Anggota','Periksa kehadiran ekskul setiap Sabtu dan lihat catatan masuk atau pulang.',btn('Lihat rekap','previewExcel','outline')+(isAdmin&&!state.session.user.owner_demo?btn('Aturan terlambat','latePolicy','outline'):'')+(isAdmin?btn('Catat kehadiran','attendance','outline','plus'):'')+btn('Unggah bukti','upload:ekskul','primary','camera'))+
+  `<section class="panel">${state.latePolicy?.cutoff?'<p><strong>Aturan keterlambatan</strong> · Batas hadir mengikuti waktu mulai materi. Setelah tiga keterlambatan dalam satu tahun kalender: '+h(state.latePolicy.consequence)+'</p>':''}<div class="filter" id="attendance-filters"><label>Tanggal <input id="attendance-date" type="date" value="${state.date}"></label><label>Cari anggota <input id="attendance-search" type="search" placeholder="Nama, kelas, atau jurusan" aria-label="Cari anggota" value="${h(state.attendanceSearch)}"></label><label>Status <select id="attendance-status"><option value="">Semua status</option><option value="present">Hadir</option><option value="absent">Tidak hadir</option><option value="unmarked">Belum tercatat</option><option value="excused">Izin</option><option value="competition">Dispensasi</option></select></label><span id="attendance-count" class="mono"></span></div><div id="attendance-list"></div></section>`+
   section('Bukti kegiatan ekskul','Foto sebelum dan sesudah kegiatan untuk tanggal yang dipilih.')+reports(photos,isAdmin);
 }
 export function picket(state,items,isAdmin,canAdjust,swaps) {
   return heading('ELITE','Jadwal Piket','Pembagian petugas rutin setiap hari kerja.',
-    isAdmin&&canAdjust?btn('Atur petugas sementara','picket-temporary','primary','calendar-days'):'')+
+    '')+
   `<section class="panel"><div class="tabs" aria-label="Hari piket">${days.map((day,i)=>`<button data-action="day:${i+1}" aria-pressed="${state.day===i+1}">${day}</button>`).join('')}</div>
     ${section('Petugas hari '+days[state.day-1],items.length+' anggota terjadwal',isAdmin?btn('Tambah petugas rutin','picket-add','outline','plus'):'')}
     ${isAdmin&&items.length?'<ul class="roster editable">'+items.map(x=>`<li><span class="avatar">${h(initials(x.full_name))}</span><span><strong>${h(x.full_name)}</strong><small>${h(memberStudy(x))}</small></span>${btn('Hapus','picket-remove:'+x.id,'outline')}</li>`).join('')+'</ul>':roster(items)}</section>`+(swaps?swapPanel(swaps,isAdmin):'');
@@ -148,7 +141,7 @@ function swapPanel(swaps,admin){
   const labels={pending:'Menunggu persetujuan',approved:'Disetujui',rejected:'Ditolak'};
   return '<section class="panel">'+section('Tukar jadwal piket','Pertukaran berlaku satu kali untuk dua tanggal.',swaps.member_id?btn('Ajukan pertukaran','swap-request','primary'):'')+
     (!swaps.member_id&&!admin?'<p>Minta admin menautkan username kamu ke petugas piket.</p>':'')+
-    (swaps.requests.length?'<ul class="roster">'+swaps.requests.map(r=>'<li><span><strong>'+h(r.requester)+' ↔ '+h(r.partner)+'</strong><small>'+h(r.requester)+' menggantikan '+h(r.partner)+' pada '+formatDate(r.partner_date)+'. '+h(r.partner)+' menggantikan '+h(r.requester)+' pada '+formatDate(r.own_date)+'.</small></span>'+badge(labels[r.state])+(admin&&r.state==='pending'?btn('Setujui','swap-approve:'+r.id,'primary')+btn('Tolak','swap-reject:'+r.id,'outline'):'')+'</li>').join('')+'</ul>':empty('Belum ada permintaan pertukaran.'))+'</section>';
+    (swaps.requests.length?'<ul class="roster">'+swaps.requests.map(r=>'<li><span><strong>'+h(r.requester)+' ↔ '+h(r.partner)+'</strong><small>'+h(r.requester)+' menggantikan '+h(r.partner)+' pada '+formatDate(r.partner_date)+'. '+h(r.partner)+' menggantikan '+h(r.requester)+' pada '+formatDate(r.own_date)+'.</small></span>'+badge(labels[r.state])+(swaps.member_id===r.partner_id&&r.state==='pending'?btn('Setujui','swap-approve:'+r.id,'primary')+btn('Tolak','swap-reject:'+r.id,'outline'):'')+'</li>').join('')+'</ul>':empty('Belum ada permintaan pertukaran.'))+'</section>';
 }
 const moreReports=items=>items.length>=24?`<div class="more-report">${btn('Muat laporan lainnya','more','outline')}</div>`:'';
 export function picketRecap(items){
@@ -156,7 +149,7 @@ export function picketRecap(items){
   return section('Rekap petugas',n+' hadir · '+items.filter(m=>m.status==='absent').length+' tidak hadir · '+items.filter(m=>!m.status).length+' belum dicatat')+
     (items.length?'<ul class="roster">'+items.map(m=>'<li><span><strong>'+h(m.full_name)+'</strong><small>'+h(memberStudy(m))+'</small></span>'+badge(m.status||'unmarked')+(m.temporary?' <small>Sementara</small>':'')+(m.method==='fingerprint'?' <small>Fingerprint</small>':'')+' <small>'+ (m.recorded_at?new Date(m.recorded_at).toLocaleTimeString('id-ID',{timeZone:'Asia/Jakarta',hour:'2-digit',minute:'2-digit'})+' WIB':'')+'</small></li>').join('')+'</ul>':empty('Belum ada petugas untuk tanggal ini.'));
 }
-export function picketAttendance(date,items,photos,admin,adjustments,canAdjust,canUpload){
+export function picketAttendance(date,items,photos,admin,adjustments,canAdjust,canUpload,draft){
   const day=new Date(date+'T12:00:00Z'),monday=new Date(day);
   monday.setUTCDate(day.getUTCDate()-day.getUTCDay()+1);
   const tabs=days.map((label,i)=>{
@@ -174,23 +167,23 @@ export function picketAttendance(date,items,photos,admin,adjustments,canAdjust,c
       ${canManage&&!change.swap_id?btn('Batalkan','picket-adjustment-remove:'+change.id,'outline'):''}</li>`;
   }).join('')}</ul>`:'';
   return heading('PIKET','Absensi Piket',formatDate(date,true),
-    (canManage?btn('Atur petugas sementara','picket-temporary','outline','calendar-days'):'')+
-    (canUpload?btn('Unggah bukti','upload:piket','primary','camera'):''))+
+
+    (canUpload?btn(draft?'Selesai piket':'Ambil foto sebelum','upload:piket','primary','camera'):''))+
     '<section class="panel"><label>Pilih tanggal <input type="date" id="picket-date" value="'+date+'"></label><div class="tabs">'+tabs+'</div>'+
     changes+'<div id="picket-recap">'+picketRecap(items)+'</div>'+
-    '</section>'+section('Bukti kegiatan','Foto sebelum, sesudah, dan foto bersama petugas.',canUpload?btn('Tambah foto bukti','upload:piket','primary','camera'):'')+reports(photos,admin);
+    '</section>'+section('Bukti kegiatan','Foto basecamp sebelum dan sesudah piket, serta selfie petugas.',canUpload?btn(draft?'Foto sesudah dan selfie':'Foto sebelum','upload:piket','primary','camera'):'')+reports(photos,admin);
 }
-export function gallery(items,isAdmin) {
-  return heading('GALERI ELITE','Dokumentasi Foto','Arsip kegiatan dan sesi praktik bersama ELITE.',isAdmin?btn('Unggah dokumentasi','upload:dokumentasi','primary','camera'):'')+reports(items,isAdmin)+moreReports(items);
+export function gallery(items,isAdmin,day) {
+  return heading('GALERI ELITE','Dokumentasi Foto','Arsip kegiatan dan sesi praktik bersama ELITE.',isAdmin?btn('Unggah dokumentasi','upload:dokumentasi','primary','camera'):'')+'<label>Tanggal kegiatan<input id="gallery-date" type="date" value="'+h(day)+'"></label>'+reports(items,isAdmin)+moreReports(items);
 }
-export function adminPanel(tab,data,user) {
+export function adminPanel(tab,data,user,day) {
   const tabs=[['queue','Verifikasi Foto'],['members','Daftar Anggota'],['users','Akses akun'],['audit','Riwayat Perubahan']];
   const head=heading('MANAJEMEN','Panel Admin','Kelola verifikasi, data anggota, dan akses portal.')+
     '<div class="tabs admin-tabs" aria-label="Bagian admin">'+tabs.map(([key,label])=>`<button data-action="adminTab:${key}" aria-pressed="${tab===key}">${label}</button>`).join('')+'</div>';
-  if(tab==='queue') return head+section('Antrean Foto','Laporan piket dan dokumentasi yang menunggu pemeriksaan.')+'<div class="ops-panel">'+reviewQueue(data)+'</div>'+moreReports(data);
-  if(tab==='audit') return head+section('Riwayat Perubahan','30 tindakan admin terbaru yang tercatat.')+'<div class="ops-panel">'+recentActivity(data,true)+'</div>';
+  if(tab==='queue') return head+'<label>Tanggal kegiatan<input type="date" id="queue-date" value="'+h(day)+'"></label>'+section('Antrean Foto','Laporan piket dan dokumentasi yang menunggu pemeriksaan.')+'<div class="ops-panel">'+reviewQueue(data)+'</div>'+moreReports(data);
+  if(tab==='audit') return head+'<label>Tanggal perubahan<input type="date" id="audit-date" value="'+h(day)+'"></label>'+section('Riwayat Perubahan','30 tindakan admin terbaru yang tercatat.')+'<div class="ops-panel">'+recentActivity(data,true)+'</div>';
   if(tab==='members') return head+section('Daftar Anggota',user.owner_demo?'Anggota demo tersimpan di browser ini. Untuk daftar bersama di HP dan laptop, gunakan akun admin asli.':'Daftar anggota bersama untuk semua perangkat. Perubahan diperbarui otomatis.',btn('Tambah anggota','member','primary','plus'))+
-    (data.length?`<div class="table-wrap panel"><table><thead><tr><th>Anggota</th><th>Sumber data</th><th>Slot fingerprint</th><th>Tindakan</th></tr></thead><tbody>${data.map(m=>`<tr><td><strong>${h(m.full_name)}</strong><small>${h(memberStudy(m))}</small></td><td>${m.source==='register'?'Dari pendaftaran':'Ditambah admin'}<small>${m.username?'Akun login: '+h(m.username):m.picket_username?'Akun piket: '+h(m.picket_username):'Tanpa akun login'}</small></td><td class="mono">${m.fingerprint_id??'Belum terdaftar'}</td><td>${!user.owner_demo&&!m.user_id?btn('Tautkan akun piket','duty-account:'+m.id,'outline'):''}${m.lock_reason?btn('Selesaikan konsekuensi','unlock:'+m.id,'outline'):''}${(!user.owner_demo&&m.fingerprint_id==null?btn('Daftarkan sidik jari','enroll:'+m.id,'primary','fingerprint')+' ':'')+btn('Tautkan fingerprint','link:'+m.id,'outline','fingerprint')+' '+btn('Edit','editMember:'+m.id,'outline')+' '+btn('Hapus','removeMember:'+m.id,'outline')}</td></tr>`).join('')}</tbody></table></div>`:empty('Belum ada anggota.'));
+    (data.length?`<div class="table-wrap panel"><table><thead><tr><th>Anggota</th><th>Sumber data</th><th>Slot fingerprint</th><th>Tindakan</th></tr></thead><tbody>${data.map(m=>`<tr><td><strong>${h(m.full_name)}</strong><small>${h(memberStudy(m))}</small></td><td>${m.source==='register'?'Dari pendaftaran':'Ditambah admin'}<small>${m.username?'Akun login: '+h(m.username):m.picket_username?'Akun piket: '+h(m.picket_username):'Tanpa akun login'}</small></td><td class="mono">${m.fingerprint_id??'Belum terdaftar'}</td><td>${!user.owner_demo&&!m.user_id&&!m.picket_username?btn('Buat akun web','newAccount:'+m.id,'primary'):''} ${!user.owner_demo&&!m.user_id?btn('Tautkan akun piket','duty-account:'+m.id,'outline'):''}${m.lock_reason?btn('Selesaikan konsekuensi','unlock:'+m.id,'outline'):''}${(!user.owner_demo&&m.fingerprint_id==null?btn('Daftarkan sidik jari','enroll:'+m.id,'primary','fingerprint')+' ':'')+btn('Tautkan fingerprint','link:'+m.id,'outline','fingerprint')+' '+btn('Edit','editMember:'+m.id,'outline')+' '+btn('Hapus','removeMember:'+m.id,'outline')}</td></tr>`).join('')}</tbody></table></div>`:empty('Belum ada anggota.'));
   return head+section('Daftar akses akun','Periksa identitas pendaftar sebelum mengaktifkan akses.',btn('Aktifkan akun','invite','primary','users'))+
-    `<div class="table-wrap panel"><table><thead><tr><th>Username</th><th>Peran</th><th>Akses</th><th>Tindakan</th></tr></thead><tbody>${data.map(u=>`<tr><td><strong>${h(u.username)}</strong><small>${h(u.name||'')}</small></td><td>${badge(u.role)}</td><td>${({pending:'Menunggu persetujuan',active:u.signed_in?'Aktif':'Diundang',inactive:'Nonaktif',disabled:'Diblokir'})[u.status||(u.is_active?'active':'inactive')]}</td><td>${u.role==='viewer'||u.id===user.id?btn('Kode pemulihan','recovery:'+u.id,'outline'):''} ${u.is_active&&u.id!==user.id?btn('Cabut akses','revoke:'+u.id,'outline'):(!u.is_active&&u.signed_in?btn(u.status==='pending'?'Setujui':'Aktifkan','approve:'+u.id,'primary'):'—')}</td></tr>`).join('')}</tbody></table></div>`;
+    `<div class="table-wrap panel"><table><thead><tr><th>Username</th><th>Peran</th><th>Akses</th><th>Tindakan</th></tr></thead><tbody>${data.map(u=>`<tr><td><strong>${h(u.username)}</strong><small>${h(u.name||'')}</small></td><td>${badge(u.username===user.username&&user.super_admin?'Super Admin':u.role==='admin'?'Admin':u.is_member?'Anggota':'Pengunjung')}</td><td>${({pending:'Menunggu persetujuan',active:u.signed_in?'Aktif':'Diundang',inactive:'Nonaktif',disabled:'Diblokir'})[u.status||(u.is_active?'active':'inactive')]}</td><td>${user.super_admin&&u.id!==user.id&&u.status==='active'?btn(u.role==='admin'?'Cabut peran admin':'Jadikan admin','changeRole:'+u.id,'outline'):''} ${u.role==='viewer'||u.id===user.id?btn('Kode pemulihan','recovery:'+u.id,'outline'):''} ${u.is_active&&u.id!==user.id&&u.role!=='admin'?btn('Cabut akses','revoke:'+u.id,'outline'):(!u.is_active&&u.signed_in?btn(u.status==='pending'?'Setujui':'Aktifkan','approve:'+u.id,'primary'):'—')}</td></tr>`).join('')}</tbody></table></div>`;
 }

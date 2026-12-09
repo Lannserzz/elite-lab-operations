@@ -261,3 +261,16 @@ CREATE TABLE IF NOT EXISTS picket_swaps (
 );
 CREATE UNIQUE INDEX IF NOT EXISTS pending_picket_swap ON picket_swaps(requester,partner,own_date,partner_date) WHERE state='pending';
 ALTER TABLE picket_adjustments ADD COLUMN IF NOT EXISTS swap_id integer REFERENCES picket_swaps(id);
+
+ALTER TABLE saturday_scan_sessions ADD COLUMN IF NOT EXISTS started_at timestamptz;
+ALTER TABLE saturday_scan_sessions ADD COLUMN IF NOT EXISTS checkout_open boolean NOT NULL DEFAULT false;
+ALTER TABLE attendances ADD COLUMN IF NOT EXISTS early_leave text;
+CREATE TABLE IF NOT EXISTS duty_evidence_drafts (
+  member_id integer REFERENCES members(id), date date NOT NULL, position smallint NOT NULL, image bytea NOT NULL,
+  PRIMARY KEY(member_id,date,position)
+);
+
+CREATE TABLE IF NOT EXISTS material_days(date date PRIMARY KEY, started_at timestamptz NOT NULL);
+
+ALTER TABLE reports ADD COLUMN IF NOT EXISTS evidence_member_id integer REFERENCES members(id);
+CREATE UNIQUE INDEX IF NOT EXISTS personal_picket_report ON reports(date,evidence_member_id) WHERE evidence_member_id IS NOT NULL;

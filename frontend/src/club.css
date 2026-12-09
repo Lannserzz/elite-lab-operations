@@ -344,3 +344,9 @@ td small {white-space:normal}
 @media (min-width: 1000px) {
   .dashboard-stations { grid-template-columns: minmax(0, 4fr) minmax(0, 6fr); }
 }
+
+@media print {
+  body:has(dialog.recap-print[open]) > :not(dialog):not(:has(dialog)) { display:none !important; }
+  body:has(dialog.recap-print[open]) #app, dialog.recap-print button, dialog.recap-print .dialog-actions { display:none !important; }
+  dialog.recap-print[open], dialog.recap-print form, dialog.recap-print .dialog-content, dialog.recap-print .table-wrap { position:static; max-height:none; height:auto; overflow:visible; width:100%; max-width:none; box-shadow:none; border:0; }
+}

@@ -29,7 +29,7 @@ export async function createApp(env=process.env,demo=false,fixturePasswords={}) 
   const setupAdmin=adminUsername && /^[a-z0-9][a-z0-9._-]{2,39}$/.test(adminUsername) && adminPassword?.length>=8 && adminPassword.length<=128;
   const demoUsernameRaw=(env.OWNER_DEMO_USERNAME||'demo').trim().toLowerCase();
   const demoReady=/^[a-z0-9][a-z0-9._-]{2,39}$/.test(demoUsernameRaw) && env.OWNER_DEMO_PASSWORD?.length>=8 && env.OWNER_DEMO_PASSWORD.length<=128;
-  const cfg={demo,adminUsername,signupApproval:env.SIGNUP_APPROVAL==='required',demoUsername:demoReady?demoUsernameRaw:null,url,host,port:Number(env.PORT||url.port||4173),device:env.DEVICE_ID||'ESP32S-LAB-01',
+  const cfg={demo,adminUsername:adminUsername||(demo?'admin':null),signupApproval:env.SIGNUP_APPROVAL==='required',demoUsername:demoReady?demoUsernameRaw:null,url,host,port:Number(env.PORT||url.port||4173),device:env.DEVICE_ID||'ESP32S-LAB-01',
     deviceToken:demo?'demo-local-device-token':(env.DEVICE_TOKEN?.length>=32?env.DEVICE_TOKEN:null),
     storage: demo?await mkdtemp(join(tmpdir(),'elite-demo-')):resolve(env.STORAGE_DIR||join(root,'storage')),root};
   const storageFromDist=relative(join(root,'dist'),cfg.storage);

@@ -89,7 +89,7 @@ function updateNavigation(page){
 }
 function currentPage() {
   const requested=location.hash.match(/^#\/([a-z]+)$/)?.[1];
-  return pages.some(([key])=>key===requested) && (requested!=='admin'||isAdmin())?requested:'beranda';
+  return availablePages(state.session.user).some(([key])=>key===requested)?requested:'beranda';
 }
 const reportUrl=page=>page==='admin'?'/reports?pending=true':page==='piket'?'/reports?kind=piket':'/reports?kind=dokumentasi';
 const json=(path,method,data)=>api(path,method,data);
@@ -98,7 +98,7 @@ async function paint({replace=false,append=false,direction=null}={}) {
   const version=++paintVersion, page=state.page, admin=isAdmin(), tab=state.tab;
   const operational=page==='dashboard';
   const [overview,insights,queue]=await Promise.all([
-    direction&&state.overview&&!operational?state.overview:api('/overview'),
+    state.overview?.today===new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Jakarta'})&&!operational?state.overview:api('/overview'),
     operational?api('/insights'):null,
     operational&&admin?api('/reports?pending=true'):[],
   ]);
@@ -112,7 +112,11 @@ async function paint({replace=false,append=false,direction=null}={}) {
   state.day ||= weekdayNow >= 1 && weekdayNow <= 5 ? weekdayNow : 1;
   const day=state.day;
   let output,items,photos,canLoadMore;
-  if(page==='beranda') output=home(overview,admin);
+  if(page==='beranda'){
+    const swaps=state.session.user.member_id?await api('/picket-swaps'):null;
+    state.homeKey=JSON.stringify([overview.today,overview.picket,swaps]);
+    output=home(overview,admin,state.session.user,swaps);
+  }
   if(page==='dashboard') {
     output=dashboard(overview,state.session.user,queue.slice(0,4),insights,state.period);
   }
@@ -142,24 +146,34 @@ async function paint({replace=false,append=false,direction=null}={}) {
       state.picketDate=d.toISOString().slice(0,10);
     }
     const daily=await api('/picket-attendance?date='+state.picketDate);
+    state.dutyDraft=daily.draft;
     items=daily.roster;photos=daily.photos;
     if(state.session.user.owner_demo){
       photos=(await demoEvidence(state.session.user.username)).filter(r=>r.kind==='piket'&&r.date===state.picketDate);
       if(photos.some(r=>r.present_ids))items=items.map(m=>({...m,status:photos.some(r=>r.present_ids?.includes(m.member_id))?'present':'absent',recorded_at:photos[0].created_at}));
     }
-    output=picketAttendance(state.picketDate,items,photos,admin,daily.adjustments||[],!state.session.user.owner_demo,state.session.user.owner_demo||daily.can_upload);
+    output=picketAttendance(state.picketDate,items,photos,admin,daily.adjustments||[],!state.session.user.owner_demo,daily.can_upload,daily.draft);
   }
   if(page==='dokumentasi'||(page==='admin'&&tab==='queue')) {
     const cursor=append&&state.photos.length?'&before='+state.photos.at(-1).id:'';
-    photos=await api(reportUrl(page)+cursor);
+    const key=page==='admin'?'queueDate':'galleryDate';
+    if(!state[key]&&!state.session.user.owner_demo){
+      const dates=await api('/report-dates?'+(page==='admin'?'pending=true':'kind=dokumentasi'));
+      state[key]=dates[0]||overview.today;
+    }
+    photos=await api(reportUrl(page)+cursor+(state[key]?'&date='+state[key]:''));
     canLoadMore=photos.length===24;
     if(append) photos=[...state.photos,...photos];
-    if(page==='dokumentasi') output=gallery(photos,admin);
-    else output=adminPanel(tab,photos,state.session.user);
+    if(page==='dokumentasi') output=gallery(photos,admin,state.galleryDate||overview.today);
+    else output=adminPanel(tab,photos,state.session.user,state.queueDate||overview.today);
   }
   if(page==='admin'&&tab!=='queue') {
-    items=await api('/admin/'+tab);
-    output=adminPanel(tab,items,state.session.user);
+    items=await api('/admin/'+tab+(tab==='audit'&&state.auditDate?'?date='+state.auditDate:''));
+    if(tab==='audit'&&!state.auditDate){
+      state.auditDate=items.length?new Date(items[0].created_at).toLocaleDateString('en-CA',{timeZone:'Asia/Jakarta'}):overview.today;
+      items=items.filter(row=>new Date(row.created_at).toLocaleDateString('en-CA',{timeZone:'Asia/Jakarta'})===state.auditDate);
+    }
+    output=adminPanel(tab,items,state.session.user,state.auditDate);
   }
   if(version!==paintVersion) return;
   {
@@ -183,7 +197,7 @@ function drawAttendance() {
   filter.value=state.statusFilter;
   const search=state.attendanceSearch.trim().toLocaleLowerCase('id');
   const visible=state.items.filter(x=>(!state.statusFilter||x.status===state.statusFilter)&&(!search||(x.full_name+' '+memberStudy(x)).toLocaleLowerCase('id').includes(search)));
-  $('#attendance-list').innerHTML=attendanceTable(visible,isAdmin());
+  $('#attendance-list').innerHTML=attendanceTable(visible,isAdmin(),currentDate());
   $('#attendance-count').textContent=visible.length+' catatan';
 }
 async function navigate(first=false) {
@@ -217,7 +231,7 @@ function showDialog(title,body,handler=null,submit='Simpan') {
   if(!dialog.open) dialog.showModal();
 }
 function openCommand() {
-  showDialog('Cari halaman',commandLinks(availablePages(isAdmin())));
+  showDialog('Cari halaman',commandLinks(availablePages(state.session.user)));
   $('#command-search').focus();
 }
 const field=(label,control)=>'<label>'+label+control+'</label>';
@@ -225,7 +239,7 @@ const option=(value,label,selected=false)=>'<option value="'+h(value)+'" '+(sele
 const memberSelect=(members,id)=>'<select name="member_id" required><option value="">Pilih anggota</option>'+members.filter(x=>x.is_active).map(m=>option(m.id,m.full_name+' · '+m.class_name,m.id===id)).join('')+'</select>';
 const currentDate=()=>state.overview.today;
 function persist(path,method,makeBody) {
-  return async values=>{await api(path,method,makeBody(values));};
+  return async values=>api(path,method,makeBody(values));
 }
 function slotField(member){
   const guidance=state.session.user.owner_demo?'Masukkan nomor contoh untuk mencoba penautan.':'Isi hanya jika sidik jari sudah tersimpan di sensor. Untuk mendaftarkan jari baru, simpan anggota dulu, lalu pilih Daftarkan sidik jari di Daftar Anggota.';
@@ -234,21 +248,46 @@ function slotField(member){
 async function openAction(action,value) {
   const item=state.items.find(x=>x.id===Number(value));
   if(action==='saturday-scan' && isAdmin()) {
-    const active=value==='open';
-    await api('/attendance/session','PUT',{active});
+    const active=value!=='close';
+    await api('/attendance/session','PUT',{active,step:['start','checkout'].includes(value)?value:undefined});
     await paint();
-    notice(active?'Sesi presensi dibuka.':'Sesi presensi ditutup.');
+    notice('Tahap presensi diperbarui.');
     return;
   }
+  if(action==='earlyLeave'){
+    showDialog('Izinkan pulang lebih awal',field('Alasan','<input name="reason" maxlength="300" required>'),persist('/attendance/early-leave','POST',v=>({member:Number(value),reason:v.reason})));
+    return;
+  }
+  if(action==='newAccount'&&item){
+    showDialog('Buat akun '+item.full_name,'<p>Username dan kata sandi akan ditampilkan sekali setelah akun dibuat.</p>',persist('/admin/members/'+item.id+'/account','POST',()=>({})));
+    return;
+  }
+  if(action==='changePassword'){
+    showDialog('Ubah kata sandi',field('Kata sandi saat ini','<input required type="password" autocomplete="current-password" name="current_password">')+field('Kata sandi baru','<input required minlength="8" maxlength="128" type="password" autocomplete="new-password" name="password">'),persist('/auth/change-password','POST',v=>v));
+    return;
+  }
+  if(action==='changeRole'&&item){
+    const role=item.role==='admin'?'viewer':'admin';
+    showDialog('Ubah peran '+item.username,role==='admin'?'Berikan akses pengelolaan portal?':'Cabut hak admin akun ini?',persist('/admin/users/'+item.id+'/role','PATCH',()=>({role})));
+    return;
+  }
+  if(action==='previewExcel'){
+    state.preview={date:state.date,items:state.items.slice()};
+    const {recapPreview}=await import('./export-attendance.js');
+    showDialog('Rekap absensi · '+formatDate(state.preview.date),recapPreview(state.preview.items)+'<div class="dialog-actions">'+btn('Unduh Excel','exportExcel','primary')+btn('Cetak','printRecap','outline')+'</div>');
+    dialog.classList.add('wide','recap-print');
+    return;
+  }
+  if(action==='printRecap'){window.print();return;}
   if(action==='exportExcel'){
     const {exportAttendance}=await import('./export-attendance.js');
-    await exportAttendance(state.date,state.items);return;
+    await exportAttendance(state.preview.date,state.preview.items);return;
   }
   if(action==='latePolicy'){
     const policy=await api('/attendance-policy');
-    showDialog('Aturan tiga keterlambatan',field('Batas hadir (WIB)','<input name="cutoff" type="time" required value="'+h(policy.cutoff?.slice(0,5))+'">')+
+    showDialog('Aturan tiga keterlambatan','<p>Batas hadir mengikuti waktu admin menekan Mulai materi.</p>'+
       field('Konsekuensi yang harus diselesaikan','<textarea required minlength="3" maxlength="400" name="consequence">'+h(policy.consequence)+'</textarea>')+
-      '<p>Setelah tiga tanggal terlambat, akses portal dan scan dikunci sampai admin mengonfirmasi konsekuensi selesai.</p>',
+      '<p>Setelah tiga tanggal terlambat, akses fingerprint dikunci sampai admin mengonfirmasi konsekuensi selesai.</p>',
       persist('/attendance-policy','PUT',v=>v));return;
   }
   if(action==='unlock'&&item?.lock_reason){
@@ -256,7 +295,7 @@ async function openAction(action,value) {
   }
   if(action==='invite') {
     showDialog('Aktifkan akun',field('Username terdaftar','<input name="username" type="text" placeholder="anggota" required>')+
-      field('Peran','<select name="role"><option value="viewer">Pelihat</option><option value="admin">Admin</option></select>')+
+      field('Peran','<select name="role"><option value="viewer">Akses biasa</option>'+(state.session.user.super_admin?'<option value="admin">Admin</option>':'')+'</select>')+
       '<p class="hint">Pastikan identitas pemilik akun sebelum memberikan akses.</p>',persist('/admin/users','POST',x=>x),'Aktifkan akses');
   }
   if(action==='member'||action==='editMember'){
@@ -264,8 +303,9 @@ async function openAction(action,value) {
     const demo=state.session.user.owner_demo;
     showDialog(existing?'Edit anggota':'Tambah anggota',
       field('Nama lengkap','<input name="full_name" required maxlength="120" value="'+h(existing?.full_name)+'">')+
+      (!existing&&!demo?field('Username yang sudah terdaftar (opsional)','<input name="existing_username" autocomplete="off" placeholder="Kosongkan untuk membuat akun baru">'):'')+
       field('Kelas','<input name="class_name" required maxlength="50" value="'+h(existing?.class_name)+'">')+
-      field('Jurusan','<input name="division" required maxlength="80" value="'+h(existing?.division)+'">')+slotField(existing)+'<p class="hint">Anggota ditambahkan admin dan tidak memiliki akun login. Akun hasil pendaftaran dikelola di Daftar akses akun.</p>',
+      field('Jurusan','<input name="division" required maxlength="80" value="'+h(existing?.division)+'">')+slotField(existing)+'<p class="hint">Anggota baru mendapat username dan kata sandi saat disimpan.</p>',
       persist('/admin/members'+(existing?'/'+existing.id:''),existing?'PATCH':'POST',values=>({...Object.fromEntries(Object.entries(values).filter(([,v])=>v!=='')),fingerprint_id:values.fingerprint_id?Number(values.fingerprint_id):null})));
   }
   if(action==='removeMember'&&item)showDialog('Hapus anggota','<p>Hapus '+h(item.full_name)+' dari daftar aktif dan cabut akses masuknya? Riwayat kehadiran tetap tersimpan.</p>',persist('/admin/members/'+item.id,'DELETE',()=>null),'Hapus anggota');
@@ -342,28 +382,13 @@ async function openAction(action,value) {
       field('Teman yang bertukar','<select name="partner" required><option value="">Pilih petugas</option>'+members.map(m=>option(m.member_id,m.full_name+' · '+memberStudy(m))).join('')+'</select>')+
       field('Tanggal jadwal teman',dateInput('partner_date')),persist('/picket-swaps','POST',x=>({...x,partner:Number(x.partner)})),'Kirim permintaan');
   }
-  if(['swap-approve','swap-reject'].includes(action)&&isAdmin()){
+  if(['swap-approve','swap-reject'].includes(action)){
     const approve=action==='swap-approve';
     showDialog(approve?'Setujui pertukaran':'Tolak pertukaran',approve?'Kedua petugas akan bertukar jadwal pada dua tanggal yang diajukan.':'Kedua petugas tetap mengikuti jadwal semula.',persist('/picket-swaps/'+value,'PATCH',()=>({state:approve?'approved':'rejected'})),approve?'Setujui':'Tolak');
   }
   if(action==='picket-add') {
     const members=await api('/admin/members'),day=state.day;
     showDialog('Tambah petugas piket',field('Anggota',memberSelect(members)),persist('/picket','POST',x=>({day,member_id:Number(x.member_id)})));
-  }
-  if(action==='picket-temporary') {
-    const members=await api('/admin/members');
-    const today=new Date(currentDate()+'T12:00:00Z');
-    today.setUTCDate(today.getUTCDate()+(state.day-today.getUTCDay()+7)%7);
-    const target=state.page==='absensipiket'?state.picketDate:today.toISOString().slice(0,10);
-    showDialog('Atur petugas sementara',field('Anggota',memberSelect(members))+
-      field('Tanggal piket baru','<input type="date" name="to_date" required value="'+h(target)+'">')+
-      field('Tanggal asal (isi jika memindahkan jadwal)','<input type="date" name="from_date">')+
-      '<p class="hint">Kosongkan tanggal asal untuk menambah petugas pada satu hari. Jika diisi, anggota dipindahkan dari tanggal asal ke tanggal baru. Jadwal rutin tetap berlaku pada pekan berikutnya.</p>',
-      async values=>{
-        await api('/picket-adjustments','POST',{member_id:Number(values.member_id),from_date:values.from_date||null,to_date:values.to_date});
-        state.picketDate=values.to_date;
-        if(state.page==='piket') location.hash='/absensipiket';
-      });
   }
   if(action==='picket-adjustment-remove' && /^\d+$/.test(value)) {
     showDialog('Batalkan perubahan jadwal','<p>Kembalikan jadwal untuk tanggal yang terkait?</p>',
@@ -384,26 +409,23 @@ async function openAction(action,value) {
   if(action==='upload' && (value==='piket'||value==='ekskul')){
     const picket=value==='piket';
     const date=picket?state.picketDate:state.date;
-    const categories=evidenceViews(value);
+    const categories=picket&&!state.session.user.owner_demo?(state.dutyDraft?[['after','Sesudah'],['group','Selfie']]:[['before','Sebelum']]):evidenceViews(value);
     let cameraFiles;
-    showDialog(picket?'Unggah bukti piket':'Unggah bukti ekskul',
+    showDialog(picket?(state.dutyDraft?'Selesai piket · foto sesudah dan selfie':'Mulai piket · foto sebelum'):'Unggah bukti ekskul',
       field(picket?'Tanggal piket':'Tanggal ekskul','<input type="date" name="date" readonly value="'+h(date)+'">')+
-      (picket?'<fieldset><legend>Petugas yang hadir dalam foto</legend>'+(state.items.length?'':'<small>Belum ada petugas terjadwal. Bukti tetap bisa diunggah.</small>')+state.items.map(m=>'<label><input type="checkbox" name="present" value="'+m.member_id+'"'+(m.status==='present'?' checked':'')+'> '+h(m.full_name)+'</label>').join('')+'<small>Petugas yang belum hadir dicatat tidak hadir.</small></fieldset>':'')+
-      (picket?categories.map(([key,label])=>field(label,'<input required multiple type="file" accept="image/*" name="'+key+'">')).join(''):attendanceCameraMarkup)+
+      attendanceCameraMarkup(categories)+
       '<p class="hint">'+(picket?'Pilih':'Ambil')+' 1–5 foto per kategori. Foto dikompresi otomatis dengan batas 4 MB per kiriman.</p>'+
       '<p class="hint">Diunggah sebagai '+h(state.session.user.name||state.session.user.username)+(state.session.user.owner_demo?'. Bukti demo tersimpan di browser ini.':'.')+'</p>',
       async(values,form)=>{
         const day=new Date(values.date+'T12:00:00Z').getUTCDay();
         if(picket?![1,2,3,4,5].includes(day):day!==6) throw Error(picket?'Pilih hari Senin sampai Jumat.':'Pilih tanggal Sabtu.');
-        const ids=new FormData(form).getAll('present');
-        if(picket&&state.items.length&&!ids.length)throw Error('Pilih petugas yang hadir.');
-        const groups=categories.map(([key])=>[key,picket?[...form.elements[key].files]:cameraFiles(key)]);
+        const groups=categories.map(([key])=>[key,cameraFiles(key)]);
         if(groups.some(([,files])=>files.length<1||files.length>5))
           throw Error(picket?'Pilih 1–5 foto untuk setiap kategori.':'Ambil 1–5 foto untuk setiap kategori.');
         const maxBytes=Math.floor(4_000_000/groups.reduce((total,[,files])=>total+files.length,0));
         const payload=new FormData();let size=0;
         payload.set('date',values.date);
-        if(picket) payload.set('present_ids',ids.join(','));
+        if(picket) payload.set('stage',state.dutyDraft?'finish':'before');
         for(const [key,files] of groups){
           for(const file of files){
             const image=await compress(file,maxBytes);size+=image.size;
@@ -414,7 +436,7 @@ async function openAction(action,value) {
         if(state.session.user.owner_demo) await saveDemoEvidence(state.session.user,payload,state.items,value);
         else await api(picket?'/picket-reports':'/attendance-reports','POST',payload);
       },'Kirim bukti');
-    if(!picket) cameraFiles=bindAttendanceCamera(dialog);
+    cameraFiles=bindAttendanceCamera(dialog,categories);
     return;
   }
   if(action==='upload') {
@@ -438,7 +460,7 @@ async function openAction(action,value) {
   }
   if(action==='photo') {
     const source=document.querySelector('[data-action="photo:'+Number(value)+'"] img');
-    if(source) showDialog('Foto laporan','<img class="full-photo" src="'+h(source.getAttribute('src'))+'" alt="'+h(source.alt)+'"><p>'+h(source.alt)+'</p>');
+    if(source) showDialog('Foto laporan','<img class="full-photo" src="'+h(source.dataset.full||source.getAttribute('src'))+'" alt="'+h(source.alt)+'"><p>'+h(source.alt)+'</p>');
   }
   if(action==='review') {
     const {report,attendance:matches,allAttendance,picket:planned}=await api('/admin/reports/'+Number(value)+'/context');
@@ -491,7 +513,7 @@ root.addEventListener('submit',async event=>{
 });
 async function getSession(boot=false) {
   state.session=await api('/session');
-  if(!state.session.user) {state.page='';renderAccount('signup');return;}
+  if(!state.session.user) {state.page='';renderAccount('signin');return;}
   if(boot) {
     state.page=currentPage();
     await paint({replace:true});
@@ -502,7 +524,8 @@ document.addEventListener('click',async event=>{
   if(image){
     event.preventDefault();
     const photo=image.querySelector('img');
-    if(dialog.open){window.open(photo.src,'_blank','noopener');return;}
+    const full=image.href;
+    if(dialog.open){window.open(full,'_blank','noopener');return;}
     showDialog(photo.alt,'<img class="full-photo" alt="'+h(photo.alt)+'" src="'+h(photo.src)+'">');return;
   }
   const route=event.target.closest('.command-links a');
@@ -551,7 +574,7 @@ document.addEventListener('click',async event=>{
       if(dialog.open) dialog.close();
       await json('/auth/logout','POST',null);
       state.page='';
-      state.tab='queue';
+      Object.assign(state,{tab:'queue',overview:null,items:[],photos:[],galleryDate:'',queueDate:'',auditDate:'',date:'',picketDate:'',preview:null});
       history.replaceState(null,'',location.pathname+'#/beranda');
       return await getSession();
     }
@@ -614,8 +637,10 @@ dialog.addEventListener('submit',async event=>{
   error.hidden=true;
   if(submit) submit.disabled=true;
   try {
-    await selectedForm(values,form);
+    const saved=await selectedForm(values,form);
     dialog.close();
+    if(saved?.recovery)showRecovery(saved.recovery);
+    if(saved?.password)showDialog('Akun anggota berhasil dibuat','<p>Berikan kredensial ini kepada anggota. Kata sandi hanya ditampilkan sekali.</p>'+field('Username','<input readonly value="'+h(saved.username)+'">')+field('Kata sandi awal','<input readonly value="'+h(saved.password)+'">'));
     notice('Perubahan tersimpan.');
     try {await paint();} catch(failure) {notice('Tersimpan. Muat ulang untuk memperbarui tampilan.',true);}
   } catch(failure) {error.textContent=failure.message;error.hidden=false;}
@@ -651,7 +676,9 @@ setInterval(async()=>{
   polling=true;
   const version=paintVersion;
   try {
-    await refreshMembers();
+    if(state.page==='admin'&&state.tab==='members'){await refreshMembers();return;}
+    if(!['dashboard','beranda','absensi','absensipiket'].includes(state.page))return;
+    if(state.page==='beranda'&&!state.session.user.member_id)return;
     const overview=await api('/overview').catch(error=>{
       const panel=$('#device-status');
       if(version===paintVersion&&panel){
@@ -661,6 +688,15 @@ setInterval(async()=>{
       throw error;
     });
     if(version!==paintVersion||!state.session?.user)return;
+    if(state.page==='beranda'&&state.session.user.member_id){
+      const swaps=await api('/picket-swaps');
+      const key=JSON.stringify([overview.today,overview.picket,swaps]);
+      if(version===paintVersion&&!busy&&!dialog.open&&key!==state.homeKey){
+        state.homeKey=key;state.overview=overview;
+        $('#main').innerHTML=home(overview,isAdmin(),state.session.user,swaps);
+      }
+      return;
+    }
     const previous=state.overview;
     const sessionChanged=JSON.stringify(overview.saturday_scan)!==JSON.stringify(state.overview?.saturday_scan);
     state.overview=overview;
@@ -701,7 +737,7 @@ setInterval(async()=>{
     if(state.page==='absensipiket' && state.picketDate===overview.today && !state.session.user.owner_demo) {
       const date=state.picketDate,version=paintVersion;
       const daily=await api('/picket-attendance?date='+date);
-      if(version===paintVersion&&!dialog.open&&Boolean(document.querySelector('[data-action="upload:piket"]'))!==daily.can_upload){await paint();return;}
+      if(version===paintVersion&&!dialog.open&&(Boolean(document.querySelector('[data-action="upload:piket"]'))!==daily.can_upload||Boolean(daily.draft)!==Boolean(state.dutyDraft))){await paint();return;}
       const {roster}=daily;
       if(version===paintVersion && state.page==='absensipiket' && state.picketDate===date && !dialog.open &&
          JSON.stringify(roster)!==JSON.stringify(state.items)) {
@@ -727,6 +763,8 @@ getSession(true).catch(()=>{
     return;
   }
   state.session={user:null,demo:false};
-  renderAccount('signup');
+  renderAccount('signin');
   notice('Koneksi ke layanan anggota sedang terganggu.',true);
 });
+
+root.addEventListener('change',event=>{const key={'gallery-date':'galleryDate','queue-date':'queueDate','audit-date':'auditDate'}[event.target.id];if(key&&event.target.value){state[key]=event.target.value;paint().catch(e=>notice(e.message,true));}});

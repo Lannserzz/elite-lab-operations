@@ -35,23 +35,31 @@ export function authentication(app,db,cfg) {
   async function current(req) {
     const raw = cookie(req,'elite_session');
     if (!raw) return null;
-    return await first(db,`SELECT u.id,u.username,u.name,u.owner_demo,CASE WHEN u.owner_demo THEN coalesce(s.view_role,u.role) ELSE u.role END AS role
+    return await first(db,`SELECT u.id,u.username,u.name,u.owner_demo,(u.role='admin' AND NOT u.owner_demo AND u.username=$2) AS super_admin,
+      (SELECT m.id FROM members m LEFT JOIN picket_accounts pa ON pa.member_id=m.id WHERE m.is_active AND (m.user_id=u.id OR pa.user_id=u.id) ORDER BY (pa.user_id=u.id) DESC NULLS LAST LIMIT 1) AS member_id,CASE WHEN u.owner_demo THEN coalesce(s.view_role,u.role) ELSE u.role END AS role
       FROM sessions s JOIN users u ON u.id=s.user_id
-      WHERE s.token_hash=$1 AND s.expires_at > now() AND NOT EXISTS (SELECT 1 FROM members m WHERE m.user_id=u.id AND m.lock_reason IS NOT NULL) AND u.status='active'`,digest(raw)) ?? null;
+      WHERE s.token_hash=$1 AND s.expires_at > now() AND u.status='active'`,digest(raw),cfg.adminUsername) ?? null;
   }
+  app.post('/api/auth/change-password',async(req,res)=>{
+    const user=await current(req);
+    if(!user||user.owner_demo)throw fail(403,'Masuk dengan akun pribadi.');
+    const {current_password,password}=z.object({current_password:z.string().min(1).max(128),password:z.string().min(8).max(128)}).parse(req.body);
+    const recovery=token();
+    await db.transaction(async tx=>{
+      const record=await first(tx,'SELECT password_hash FROM users WHERE id=$1 FOR UPDATE',user.id);
+      const [salt,hash]=record.password_hash.split(':');
+      if(!timingSafeEqual(await derive(current_password,salt,64),Buffer.from(hash,'hex')))throw fail(400,'Kata sandi saat ini salah.');
+      await rows(tx,'UPDATE users SET password_hash=$2,recovery_hash=$3,recovery_expires=NULL WHERE id=$1',user.id,await passwordHash(password),digest(recovery));
+      await rows(tx,'DELETE FROM sessions WHERE user_id=$1 AND token_hash<>$2',user.id,digest(cookie(req,'elite_session')));
+    });
+    res.json({recovery});
+  });
   app.get('/api/session',async(req,res)=>res.json({user:await current(req),demo:cfg.demo,device_id:cfg.device,approval:cfg.signupApproval}));
   app.post('/api/auth/logout',async(req,res)=>{await dropSession(req,res);res.sendStatus(204);});
 
   const credentials=z.object({username:usernameField,password:z.string().min(1).max(128)});
   app.post('/api/auth/signup',async(req,res)=>{
-    let profile=req.body;
-    if(profile?.study_group!==undefined){
-      const group=z.string().trim().min(3).max(50).parse(profile.study_group).replace(/\s+/g," ");
-      const match=/^(?:XII|XI|X|10|11|12)\s+([\p{L}][\p{L} .&/-]*?)(?:\s+\d+)?$/iu.exec(group);
-      if(!match)throw fail(400,"Isi kelas dan jurusan seperti X RPL 1.");
-      profile={...profile,class_name:group,division:match[1].trim()};
-    }
-    const {username,name,password,class_name,division}=credentials.extend({class_name:z.string().trim().min(1).max(50),division:z.string().trim().min(1).max(80),name:z.string().trim().min(2).max(120),password:z.string().min(8).max(128)}).parse(profile);
+    const {username,name,password}=credentials.extend({name:z.string().trim().min(2).max(120),password:z.string().min(8).max(128)}).parse(req.body);
     if(username===cfg.demoUsername || username===cfg.adminUsername) throw fail(409,'Username sudah digunakan.');
     const recovery=token();
     const hash=await passwordHash(password);
@@ -63,8 +71,6 @@ export function authentication(app,db,cfg) {
         ON CONFLICT(username) DO UPDATE SET password_hash=excluded.password_hash,recovery_hash=excluded.recovery_hash,name=excluded.name,status='active',role='viewer'
         WHERE users.password_hash IS NULL AND users.role='viewer' AND users.status='active' AND NOT users.owner_demo RETURNING id`,username,name,hash,digest(recovery),status);
       if(!account) throw fail(409,'Username sudah terdaftar. Gunakan formulir masuk atau hubungi admin.');
-      // Profil dari formulir disimpan tetapi tidak aktif: pendaftar bisa login, namun baru masuk daftar anggota setelah admin mengonfirmasi.
-      await rows(tx,"INSERT INTO members(user_id,full_name,class_name,division,is_active,source) VALUES($1,$2,$3,$4,$5,'register')",account.id,name,class_name,division,false);
     });
     res.status(201).json({recovery,status});
   });
@@ -94,8 +100,6 @@ export function authentication(app,db,cfg) {
     const actual=await derive(password,salt,64);
     const dedicated=req.path.endsWith('/demo-signin');
     if(!timingSafeEqual(actual,Buffer.from(expected,'hex')) || !user?.password_hash || (dedicated && !user.owner_demo)) throw fail(401,'Username atau kata sandi salah.');
-    const locked=await first(db,'SELECT lock_reason FROM members WHERE user_id=$1 AND lock_reason IS NOT NULL',user.id);
-    if(locked)throw fail(423,'Akun terkunci karena tiga keterlambatan. Konsekuensi: '+locked.lock_reason);
     if(user.status!=='active') throw fail(403,blocked[user.status] ?? blocked.disabled);
     // Akun demo selalu mulai sebagai Pelihat; tampilan Admin demo hanya data contoh.
     await openSession(req,res,user.id,user.owner_demo?'viewer':null);

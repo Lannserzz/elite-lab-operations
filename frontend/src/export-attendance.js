@@ -1,5 +1,14 @@
-import {labels} from './ui.js';
+import {h,labels} from './ui.js';
 
+const columns=['Nama anggota','Kelas','Jurusan','Status','Masuk','Pulang','Sumber','Keterangan','Catatan'];
+function recapRows(items){
+  return items.map(m=>[m.full_name,m.class_name,m.division,labels[m.status]||m.status,m.check_in_time?.slice(0,5),m.check_out_time?.slice(0,5),m.method?(m.method==='manual'?'Manual':'Fingerprint'):'',
+    [m.status==='present'&&m.late_after&&m.check_in_time>m.late_after?'Terlambat':'',m.early_leave?'Izin pulang awal · '+m.early_leave:''].filter(Boolean).join(' · '),m.notes]);
+}
+export function recapPreview(items){
+  return '<div class="table-wrap"><table><thead><tr>'+columns.map(x=>'<th>'+h(x)+'</th>').join('')+'</tr></thead><tbody>'+
+    recapRows(items).map(row=>'<tr>'+row.map(cell=>'<td>'+h(cell)+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>';
+}
 export async function exportAttendance(date,items){
   const {default:ExcelJS}=await import('exceljs');
   const book=new ExcelJS.Workbook();
@@ -8,11 +17,8 @@ export async function exportAttendance(date,items){
   sheet.getCell('A1').value='ELITE  /  Electronic Innovation Center';
   sheet.mergeCells('A2:I2');
   sheet.getCell('A2').value='Absensi ekskul · '+date+' · WIB';
-  sheet.addRow(['Nama anggota','Kelas','Jurusan','Status','Masuk','Pulang','Sumber','Keterangan','Catatan']);
-  for(const m of items){
-    const late=m.status==='present'&&m.late_after&&m.check_in_time>m.late_after;
-    sheet.addRow([m.full_name,m.class_name,m.division,labels[m.status]||m.status,m.check_in_time?.slice(0,5),m.check_out_time?.slice(0,5),m.method?(m.method==='manual'?'Manual':'Fingerprint'):'',late?'Terlambat':'',m.notes]);
-  }
+  sheet.addRow(columns);
+  for(const row of recapRows(items))sheet.addRow(row);
   for(const [i,w] of [30,18,24,18,12,12,18,20,42].entries())sheet.getColumn(i+1).width=w;
   for(const [n,color] of [[1,'FF151C2C'],[2,'FF283347'],[3,'FFFFAB57']]){
     const row=sheet.getRow(n);row.height=n===1?34:24;

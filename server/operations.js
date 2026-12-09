@@ -1,3 +1,4 @@
+import { z } from 'zod';
 import { admin } from './auth.js';
 import { localDate, rows } from './db.js';
 
@@ -33,8 +34,10 @@ export function registerOperations(app,db) {
     res.json({trend,activity});
   });
   app.get('/api/admin/audit',admin,async(req,res)=>{
+    const date=req.query.date?z.iso.date().parse(req.query.date):null;
     res.json(await rows(db,`SELECT c.id,c.action,c.entity_id,c.detail,c.created_at,u.username AS actor_username
       FROM admin_changes c JOIN users u ON u.id=c.actor_id
-      ORDER BY c.id DESC LIMIT 30`));
+      WHERE ($1::date IS NULL OR (c.created_at AT TIME ZONE 'Asia/Jakarta')::date=$1)
+      ORDER BY c.id DESC LIMIT 30`,date));
   });
 }

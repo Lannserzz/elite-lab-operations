@@ -21,7 +21,7 @@ export function registerSwaps(app,db,checkAdjustment){
       if(!username)return;
       const user=await first(tx,"SELECT id FROM users WHERE username=$1 AND status='active' AND NOT owner_demo FOR UPDATE",username);
       if(!user)throw fail(404,'Username akun aktif tidak ditemukan.');
-      if(await first(tx,'SELECT 1 FROM picket_accounts WHERE user_id=$1',user.id))throw fail(409,'Akun sudah ditautkan ke petugas lain.');
+      if(await first(tx,'SELECT 1 FROM picket_accounts WHERE user_id=$1 UNION ALL SELECT 1 FROM members WHERE user_id=$1 AND is_active LIMIT 1',user.id))throw fail(409,'Akun sudah ditautkan ke petugas lain.');
       await rows(tx,'INSERT INTO picket_accounts(member_id,user_id) VALUES($1,$2)',member,user.id);
     });
     res.sendStatus(204);
@@ -42,7 +42,7 @@ export function registerSwaps(app,db,checkAdjustment){
   }
   app.get('/api/picket-swaps',async(req,res)=>{
     const member=await dutyMember(db,req.user);
-    const requests=await rows(db,`SELECT s.id,s.state,s.own_date::text,s.partner_date::text,a.full_name AS requester,b.full_name AS partner
+    const requests=await rows(db,`SELECT s.id,s.partner AS partner_id,s.state,s.own_date::text,s.partner_date::text,a.full_name AS requester,b.full_name AS partner
       FROM picket_swaps s JOIN members a ON a.id=s.requester JOIN members b ON b.id=s.partner
       WHERE $1::boolean OR $2 IN (s.requester,s.partner) ORDER BY (s.state='pending') DESC,s.id DESC`,req.user.role==='admin',member?.id??null);
     res.json({member_id:member?.id,requests});
@@ -52,18 +52,21 @@ export function registerSwaps(app,db,checkAdjustment){
     await db.transaction(async tx=>{
       const member=await dutyMember(tx,req.user);
       if(!member)throw fail(403,'Minta admin menautkan akun ke petugas piket.');
+      const recipient=await first(tx,"SELECT 1 FROM members m LEFT JOIN picket_accounts p ON p.member_id=m.id JOIN users u ON u.id=coalesce(p.user_id,m.user_id) WHERE m.id=$1 AND u.status='active' AND NOT u.owner_demo",partner);
+      if(!recipient)throw fail(409,'Petugas tujuan belum memiliki akun aktif untuk menyetujui pertukaran.');
       await validate(tx,member.id,partner,own_date,partner_date);
       const saved=await first(tx,'INSERT INTO picket_swaps(requester,partner,own_date,partner_date) VALUES($1,$2,$3,$4) ON CONFLICT DO NOTHING RETURNING id',member.id,partner,own_date,partner_date);
       if(!saved)throw fail(409,'Permintaan ini sudah menunggu persetujuan.');
     });
     res.sendStatus(201);
   });
-  app.patch('/api/picket-swaps/:id',admin,async(req,res)=>{
+  app.patch('/api/picket-swaps/:id',async(req,res)=>{
     const state=z.enum(['approved','rejected']).parse(req.body.state);
     await db.transaction(async tx=>{
       const swap=await first(tx,"SELECT requester,partner,own_date::text,partner_date::text FROM picket_swaps WHERE id=$1 AND state='pending' FOR UPDATE",id.parse(req.params.id));
       if(!swap)throw fail(409,'Permintaan sudah diproses atau tidak ditemukan.');
       const {requester,partner,own_date,partner_date}=swap;
+      if((await dutyMember(tx,req.user))?.id!==partner)throw fail(403,'Hanya penerima permintaan dapat menjawab.');
       if(state==='approved'){
         await validate(tx,requester,partner,own_date,partner_date);
         await rows(tx,'INSERT INTO picket_adjustments(member_id,from_date,to_date,swap_id) VALUES($1,$3,$4,$5),($2,$4,$3,$5)',requester,partner,own_date,partner_date,req.params.id);

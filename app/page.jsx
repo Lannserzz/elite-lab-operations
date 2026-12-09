@@ -7,6 +7,6 @@ export default async function Page(){
   return <><a className="skip" href="#main">Lewati ke konten</a>
     {hasSession
       ? <div id="app"><header className="restore-header"><img src="/elite-logo.png" width="110" alt="ELITE"/></header><main id="main" tabIndex={-1} aria-busy="true"/></div>
-      : <div id="app" dangerouslySetInnerHTML={{__html:login(false)}}/>}
+      : <div id="app" dangerouslySetInnerHTML={{__html:login(false,'signin',false,true)}}/>}
     <div id="toast" role="status" aria-live="polite"/><dialog id="dialog"/><Portal/></>;
 }

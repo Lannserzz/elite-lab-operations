@@ -79,16 +79,18 @@ export function iot(app,db,cfg) {
           cfg.device,scan.event_id,scan.fingerprint_id,JSON.stringify(result));
         return result;
       }
-      const attendance=await first(tx,'SELECT status,check_in_time,check_out_time,last_scan_at FROM attendances WHERE member_id=$1 AND date=$2 FOR UPDATE',member.id,date);
+      const session=await saturdaySession(tx,cfg.device,date);
+      const attendance=await first(tx,'SELECT status,check_in_time,check_out_time,last_scan_at,early_leave FROM attendances WHERE member_id=$1 AND date=$2 FOR UPDATE',member.id,date);
       let type='IN';
-      if (!attendance) {
+      if (!attendance && session.checkout_open) type='UNCHANGED';
+      else if (!attendance) {
         await rows(tx,`INSERT INTO attendances(member_id,date,check_in_time,status,method,last_scan_at,device_id)
           VALUES ($1,$2,$3,'present','fingerprint',$4,$5)`,member.id,date,time,now.toISOString(),cfg.device);
       } else if (attendance.status!=='present' || attendance.check_out_time) type='UNCHANGED';
       else if (attendance.last_scan_at && now-new Date(attendance.last_scan_at)<90000) type='DUPLICATE';
       else if (!attendance.check_in_time) {
         await rows(tx,'UPDATE attendances SET check_in_time=$3,last_scan_at=$4 WHERE member_id=$1 AND date=$2',member.id,date,time,now.toISOString());
-      } else if (time>=attendance.check_in_time) {
+      } else if ((session.checkout_open || attendance.early_leave) && time>=attendance.check_in_time) {
         type='OUT';
         await rows(tx,'UPDATE attendances SET check_out_time=$3,last_scan_at=$4 WHERE member_id=$1 AND date=$2',member.id,date,time,now.toISOString());
       } else type='UNCHANGED';
