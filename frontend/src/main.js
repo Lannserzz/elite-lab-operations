@@ -694,6 +694,7 @@ setInterval(async()=>{
       if(version===paintVersion&&!busy&&!dialog.open&&key!==state.homeKey){
         state.homeKey=key;state.overview=overview;
         $('#main').innerHTML=home(overview,isAdmin(),state.session.user,swaps);
+        startBackgroundVideo();
       }
       return;
     }

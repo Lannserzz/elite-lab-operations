@@ -41,11 +41,11 @@ const programs=[
 function programCards(){
   return '<section class="field-guide" id="kegiatan"><h2>Kegiatan ELITE</h2><div class="guide-grid">'+programs.map(([glyph,title,copy])=>'<article>'+icon(glyph,24)+'<h3>'+title+'</h3><p>'+copy+'</p></article>').join('')+'</div></section><section class="week-board"><h2>Pekan di ELITE</h2><div class="week-grid">'+[...days,'Sabtu'].map((d,i)=>'<div><strong>'+d+'</strong><small>'+(i===5?'Absensi ekskul':'Piket')+'</small></div>').join('')+'</div></section>';
 }
-const teamPhoto='<figure class="team-print"><img src="/elite-bersama.webp" width="360" height="205" alt="Foto bersama tim ELITE di SMKN 2 Surabaya"><figcaption>Tim robotik · SMKN 2 Surabaya</figcaption></figure>';
+const backgroundVideo='<video class="club-film" autoplay muted loop playsinline preload="metadata" poster="/elite-bersama.webp" aria-hidden="true" tabindex="-1"><source src="/kegiatan.mp4" type="video/mp4"></video>';
 export function login(demo,mode='signin',approval=false,initial=false) {
   const signup=mode==='signup', reset=mode==='reset', owner=mode==='demo-signin';
   return `<main class="public-site" id="main" tabindex="-1"><header class="public-nav"><a href="#main" aria-label="ELITE">${logo()}</a><button class="btn outline" data-action="authMode:signin">Masuk</button></header>
-  <div class="public-body"><div class="public-grid"><section class="public-cover"><div><p class="lab-label">Robotik SMKN 2 Surabaya</p><h1>Electronic<br>Innovation Center<span>.</span></h1></div>${teamPhoto}</section>
+  <div class="public-body"><div class="public-grid"><section class="club-hero public-hero club-media">${backgroundVideo}<div class="club-intro"><p class="club-kicker"><i></i> Robotik SMKN 2 Surabaya</p><h1>Electronic<br>Innovation<br><em>Center.</em></h1><p class="club-lede">Dari meja rakit sampai uji coba, ini ruang kegiatan anggota robotik SMKN 2 Surabaya.</p></div></section>
   <section class="auth-panel" id="akun"><div class="auth-tabs">${['signup','signin'].map((m,i)=>'<button type="button" aria-pressed="'+(m===mode)+'" data-action="authMode:'+m+'">'+['Daftar','Masuk'][i]+'</button>').join('')}</div>
   <h2>${signup?'Daftar':reset?'Pulihkan akun':owner?'Masuk ke demo':'Masuk ke ELITE'}</h2><p>${signup?''+(approval?'Daftarkan akunmu. Akun aktif setelah disetujui admin.':'Daftarkan akunmu. Setelah mendaftar, kamu bisa langsung masuk.')+'':reset?'Masukkan kode pemulihan yang kamu simpan saat mendaftar. Jika hilang, hubungi admin ELITE.':owner?'Gunakan kredensial demo pemilik. Perubahan anggota contoh tersimpan di browser ini.':'Gunakan username dan kata sandi yang sudah terdaftar.'}</p>
   <form id="account-form" method="post" data-mode="${mode}">${signup?'<label>Nama lengkap<input name="name" autocomplete="name" required minlength="2" maxlength="120"></label>':''}
@@ -61,7 +61,7 @@ const more=(label,slug)=>`<a class="ops-link" href="#/${slug}">${label} ${icon('
 export function home(o,admin,user,swaps) {
   const destination=admin?'dashboard':user.member_id?'absensipiket':'dokumentasi';
   const action=admin?'Buka dashboard':user.member_id?'Absensi piket':'Dokumentasi foto';
-  return `<section class="club-hero club-media"><video class="club-film" autoplay muted loop playsinline preload="metadata" poster="/elite-bersama.webp" aria-hidden="true" tabindex="-1"><source src="/kegiatan.mp4" type="video/mp4"></video>
+  return `<section class="club-hero club-media">${backgroundVideo}
     <div class="club-intro"><p class="club-kicker"><i></i> Robotik SMKN 2 Surabaya</p><h1>Electronic<br>Innovation <em>Center.</em></h1><p class="club-lede">Ruang anggota ELITE untuk mengikuti kegiatan, melihat jadwal piket, dan melihat dokumentasi anggota.</p><a class="btn primary" href="#/${destination}">${icon(admin?'layout-dashboard':user.member_id?'calendar-days':'camera',17)} ${action}</a></div>
     <div class="club-dateline">${icon('calendar-days',16)} ${formatDate(o.today,true)}</div></section>
     ${swaps?.requests.some(r=>r.partner_id===swaps.member_id&&r.state==='pending')?swapPanel(swaps,false):''}
