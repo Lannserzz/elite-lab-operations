@@ -64,7 +64,7 @@ export function home(o,admin,user,swaps) {
   return `<section class="club-hero club-media">${backgroundVideo}
     <div class="club-intro"><p class="club-kicker"><i></i> Robotik SMKN 2 Surabaya</p><h1>Electronic<br>Innovation <em>Center.</em></h1><p class="club-lede">Ruang anggota ELITE untuk mengikuti kegiatan, melihat jadwal piket, dan melihat dokumentasi anggota.</p><a class="btn primary" href="#/${destination}">${icon(admin?'layout-dashboard':user.member_id?'calendar-days':'camera',17)} ${action}</a></div>
     <div class="club-dateline">${icon('calendar-days',16)} ${formatDate(o.today,true)}</div></section>
-    ${swaps?.requests.some(r=>r.partner_id===swaps.member_id&&r.state==='pending')?swapPanel(swaps,false):''}
+    ${swaps?.requests.length?swapPanel({...swaps,requests:swaps.requests.filter((r,i)=>i<3||r.state.startsWith('pending'))},admin,true):''}
     ${admin||user.member_id?'<section class="home-section club-directory"><h2>Jelajahi portal</h2>'+quickNav(admin)+'</section>':section('Dokumentasi terbaru','')+reports(o.reports,false)}
     ${programCards()}
     ${admin||user.member_id?`<section class="home-duty"><div class="section-head"><h2>Piket hari ini</h2>${more('Lihat jadwal','piket')}</div>${roster(o.picket||[])}</section>`:''}`;
@@ -142,11 +142,25 @@ export function picket(state,items,isAdmin,canAdjust,swaps) {
     ${section('Petugas hari '+days[state.day-1],items.length+' anggota terjadwal',isAdmin?btn('Tambah petugas rutin','picket-add','outline','plus'):'')}
     ${isAdmin&&items.length?'<ul class="roster editable">'+items.map(x=>`<li><span class="avatar">${h(initials(x.full_name))}</span><span><strong>${h(x.full_name)}</strong><small>${h(memberStudy(x))}</small></span>${btn('Hapus','picket-remove:'+x.id,'outline')}</li>`).join('')+'</ul>':roster(items)}</section>`+(swaps?swapPanel(swaps,isAdmin):'');
 }
-function swapPanel(swaps,admin){
-  const labels={pending:'Menunggu persetujuan',approved:'Disetujui',rejected:'Ditolak'};
-  return '<section class="panel">'+section('Tukar jadwal piket','Pertukaran berlaku satu kali untuk dua tanggal.',swaps.member_id?btn('Ajukan pertukaran','swap-request','primary'):'')+
+function swapPanel(swaps,admin,home=false){
+  const labels={pending:'Menunggu teman',pending_admin:'Menunggu admin',approved:'Disetujui',rejected:'Ditolak'};
+  const list=swaps.requests.map(r=>{
+    const review=admin && r.state==='pending_admin' && ![r.requester_id,r.partner_id].includes(swaps.member_id);
+    const recipient=r.partner_id===swaps.member_id && r.state==='pending';
+    const prefix=review?'review-':'swap-';
+    const actions=review||recipient?btn(review?'Setujui sebagai admin':'Setujui',prefix+'approve:'+r.id,'primary')+
+      btn('Tolak',prefix+'reject:'+r.id,'outline'):'';
+    const status=r.admin_reviewed?labels[r.state]+' admin':labels[r.state];
+    return '<li><span><strong>'+h(r.requester)+' ↔ '+h(r.partner)+'</strong><small>'+
+      formatDate(r.own_date)+' · '+h(r.requester)+' → '+h(r.partner)+'<br>'+
+      formatDate(r.partner_date)+' · '+h(r.partner)+' → '+h(r.requester)+'</small></span>'+
+      badge(status)+actions+'</li>';
+  }).join('');
+  const action=home?more('Semua permintaan','piket'):swaps.member_id?btn('Ajukan pertukaran','swap-request','primary'):'';
+  return '<section class="panel" aria-live="polite">'+section(home?'Notifikasi tukar piket':'Tukar jadwal piket',
+    'Jadwal berubah untuk dua tanggal setelah teman dan admin menyetujui.',action)+
     (!swaps.member_id&&!admin?'<p>Minta admin menautkan username kamu ke petugas piket.</p>':'')+
-    (swaps.requests.length?'<ul class="roster">'+swaps.requests.map(r=>'<li><span><strong>'+h(r.requester)+' ↔ '+h(r.partner)+'</strong><small>'+h(r.requester)+' menggantikan '+h(r.partner)+' pada '+formatDate(r.partner_date)+'. '+h(r.partner)+' menggantikan '+h(r.requester)+' pada '+formatDate(r.own_date)+'.</small></span>'+badge(labels[r.state])+(swaps.member_id===r.partner_id&&r.state==='pending'?btn('Setujui','swap-approve:'+r.id,'primary')+btn('Tolak','swap-reject:'+r.id,'outline'):'')+'</li>').join('')+'</ul>':empty('Belum ada permintaan pertukaran.'))+'</section>';
+    (list?'<ul class="roster">'+list+'</ul>':empty('Belum ada permintaan pertukaran.'))+'</section>';
 }
 const moreReports=items=>items.length>=24?`<div class="more-report">${btn('Muat laporan lainnya','more','outline')}</div>`:'';
 export function picketRecap(items){

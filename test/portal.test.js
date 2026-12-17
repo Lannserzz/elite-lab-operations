@@ -97,6 +97,17 @@ test('Alur admin, pelihat, foto, dan sinkronisasi ESP32S',async t=>{
   swap=(await listSwaps()).result.requests[0];
   assert.equal((await decide(swap.id,'approved',partnerCookie)).status,204);
   assert.equal((await decide(swap.id,'approved',partnerCookie)).status,409);
+  const reviewSwap=(state,cookie)=>call('/admin/picket-swaps/'+swap.id,{method:'PATCH',cookie,body:{state}});
+  assert.equal((await listSwaps()).result.requests[0].state,'pending_admin');
+  assert.equal((await reviewSwap('approved',viewer)).status,403);
+  assert.equal((await call('/picket-attendance?date=2026-12-04',{cookie:partnerCookie})).result.roster.length,0);
+  assert.equal((await reviewSwap('rejected',admin)).status,204);
+  assert.equal((await requestSwap()).status,201);
+  swap=(await listSwaps()).result.requests[0];
+  assert.equal((await reviewSwap('approved',admin)).status,409);
+  assert.equal((await decide(swap.id,'approved',partnerCookie)).status,204);
+  assert.equal((await reviewSwap('approved',admin)).status,204);
+  assert.equal((await reviewSwap('approved',admin)).status,409);
   const duties=async date=>(await call('/picket-attendance?date='+date,{cookie:viewer})).result;
   assert.equal((await duties('2026-11-30')).can_upload,false);
   assert.equal((await duties('2026-12-04')).can_upload,false);
@@ -314,10 +325,13 @@ test('Alur admin, pelihat, foto, dan sinkronisasi ESP32S',async t=>{
     assert.equal((await scan({body:{fingerprint_id:231,event_id:randomUUID()}})).result.type,'IN');
   }
   assert.equal((await call('/admin/members',{cookie:admin})).result.find(m=>m.id===target).lock_reason,'Tugas dari pembina');
-  assert.equal((await call('/overview',{cookie:existing})).status,200);
-  assert.equal((await call('/auth/signin',{method:'POST',body:lateUser})).status,200);
+  assert.equal((await call('/overview',{cookie:existing})).status,423);
+  const restricted=(await call('/auth/signin',{method:'POST',body:lateUser})).cookie;
+  assert.equal((await call('/session',{cookie:restricted})).result.user.lock.violations,3);
+  assert.equal((await call('/picket-swaps',{cookie:restricted})).status,423);
   assert.equal((await scan({body:{fingerprint_id:231,event_id:randomUUID()}})).status,423);
   assert.equal((await call('/admin/members/'+target+'/unlock',{method:'POST',cookie:admin,body:{completed:true}})).status,204);
+  assert.equal((await call('/overview',{cookie:existing})).status,200);
   t.mock.timers.setTime(Date.parse('2026-11-28T03:00:00Z'));
   const saturdayEvidence=new FormData();
   saturdayEvidence.set('date','2026-11-27');

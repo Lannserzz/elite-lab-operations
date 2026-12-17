@@ -42,9 +42,11 @@ export function registerSwaps(app,db,checkAdjustment){
   }
   app.get('/api/picket-swaps',async(req,res)=>{
     const member=await dutyMember(db,req.user);
-    const requests=await rows(db,`SELECT s.id,s.partner AS partner_id,s.state,s.own_date::text,s.partner_date::text,a.full_name AS requester,b.full_name AS partner
+    const requests=await rows(db,`SELECT s.id,s.requester AS requester_id,s.partner AS partner_id,
+      CASE WHEN s.state='pending' AND s.partner_accepted_at IS NOT NULL THEN 'pending_admin' ELSE s.state END AS state,
+      s.reviewed_by IS NOT NULL AS admin_reviewed,s.own_date::text,s.partner_date::text,a.full_name AS requester,b.full_name AS partner
       FROM picket_swaps s JOIN members a ON a.id=s.requester JOIN members b ON b.id=s.partner
-      WHERE $1::boolean OR $2 IN (s.requester,s.partner) ORDER BY (s.state='pending') DESC,s.id DESC`,req.user.role==='admin',member?.id??null);
+      WHERE $1::boolean OR $2 IN (s.requester,s.partner) ORDER BY (s.state='pending') DESC,s.decided_at DESC NULLS LAST,s.id DESC`,req.user.role==='admin',member?.id??null);
     res.json({member_id:member?.id,requests});
   });
   app.post('/api/picket-swaps',async(req,res)=>{
@@ -60,19 +62,35 @@ export function registerSwaps(app,db,checkAdjustment){
     });
     res.sendStatus(201);
   });
-  app.patch('/api/picket-swaps/:id',async(req,res)=>{
-    const state=z.enum(['approved','rejected']).parse(req.body.state);
-    await db.transaction(async tx=>{
-      const swap=await first(tx,"SELECT requester,partner,own_date::text,partner_date::text FROM picket_swaps WHERE id=$1 AND state='pending' FOR UPDATE",id.parse(req.params.id));
-      if(!swap)throw fail(409,'Permintaan sudah diproses atau tidak ditemukan.');
-      const {requester,partner,own_date,partner_date}=swap;
-      if((await dutyMember(tx,req.user))?.id!==partner)throw fail(403,'Hanya penerima permintaan dapat menjawab.');
-      if(state==='approved'){
-        await validate(tx,requester,partner,own_date,partner_date);
-        await rows(tx,'INSERT INTO picket_adjustments(member_id,from_date,to_date,swap_id) VALUES($1,$3,$4,$5),($2,$4,$3,$5)',requester,partner,own_date,partner_date,req.params.id);
-      }
-      await rows(tx,'UPDATE picket_swaps SET state=$2 WHERE id=$1',req.params.id,state);
-    });
-    res.sendStatus(204);
-  });
+  app.patch('/api/picket-swaps/:id',decide(false));
+  app.patch('/api/admin/picket-swaps/:id',admin,decide(true));
+
+  function decide(review){
+    return async (req,res)=>{
+      const state=z.enum(['approved','rejected']).parse(req.body.state);
+      await db.transaction(async tx=>{
+        const swap=await first(tx,"SELECT partner_accepted_at,requester,partner,own_date::text,partner_date::text FROM picket_swaps WHERE id=$1 AND state='pending' FOR UPDATE",id.parse(req.params.id));
+        if(!swap)throw fail(409,'Permintaan sudah diproses atau tidak ditemukan.');
+        const {requester,partner,own_date,partner_date}=swap;
+        const actor=(await dutyMember(tx,req.user))?.id;
+        if(review){
+          if(!swap.partner_accepted_at)throw fail(409,'Menunggu persetujuan teman.');
+          if(actor===requester||actor===partner)throw fail(403,'Minta admin lain memeriksa pertukaran ini.');
+        }else{
+          if(swap.partner_accepted_at)throw fail(409,'Sudah diteruskan ke admin.');
+          if(actor!==partner)throw fail(403,'Hanya penerima permintaan dapat menjawab.');
+        }
+        if(state==='approved'){
+          await validate(tx,requester,partner,own_date,partner_date);
+          if(!review){
+            await rows(tx,'UPDATE picket_swaps SET partner_accepted_at=now() WHERE id=$1',req.params.id);
+            return;
+          }
+          await rows(tx,'INSERT INTO picket_adjustments(member_id,from_date,to_date,swap_id) VALUES($1,$3,$4,$5),($2,$4,$3,$5)',requester,partner,own_date,partner_date,req.params.id);
+        }
+        await rows(tx,'UPDATE picket_swaps SET state=$2,reviewed_by=$3,decided_at=now() WHERE id=$1',req.params.id,state,review?req.user.id:null);
+      });
+      res.sendStatus(204);
+    };
+  }
 }

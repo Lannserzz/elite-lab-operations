@@ -94,7 +94,7 @@ function currentPage() {
 const reportUrl=page=>page==='admin'?'/reports?pending=true':page==='piket'?'/reports?kind=piket':'/reports?kind=dokumentasi';
 const json=(path,method,data)=>api(path,method,data);
 async function paint({replace=false,append=false,direction=null}={}) {
-  if(!state.session.user) return;
+  if(!state.session.user||state.session.user.lock) return;
   const version=++paintVersion, page=state.page, admin=isAdmin(), tab=state.tab;
   const operational=page==='dashboard';
   const [overview,insights,queue]=await Promise.all([
@@ -136,6 +136,7 @@ async function paint({replace=false,append=false,direction=null}={}) {
   }
   if(page==='piket'){
     const [members,swaps]=await Promise.all([api('/picket?day='+day),state.session.user.owner_demo?null:api('/picket-swaps')]);
+    state.swapKey=JSON.stringify(swaps);
     items=members;
     output=picket(state,items,admin,!state.session.user.owner_demo,swaps);
   }
@@ -202,7 +203,7 @@ function drawAttendance() {
 }
 async function navigate(first=false) {
   const next=currentPage();
-  if(!state.session?.user || (state.page===next&&!first)) return;
+  if(!state.session?.user || state.session.user.lock || (state.page===next&&!first)) return;
 
 
   state.page=next;
@@ -293,7 +294,7 @@ async function openAction(action,value) {
     const policy=await api('/attendance-policy');
     showDialog('Aturan tiga keterlambatan','<p>Batas hadir mengikuti waktu admin menekan Mulai materi.</p>'+
       field('Konsekuensi yang harus diselesaikan','<textarea required minlength="3" maxlength="400" name="consequence">'+h(policy.consequence)+'</textarea>')+
-      '<p>Setelah tiga tanggal terlambat, akses fingerprint dikunci sampai admin mengonfirmasi konsekuensi selesai.</p>',
+      '<p>Setelah tiga tanggal terlambat, akses portal dan fingerprint dikunci sampai admin mengonfirmasi konsekuensi selesai.</p>',
       persist('/attendance-policy','PUT',v=>v));return;
   }
   if(action==='unlock'&&item?.lock_reason){
@@ -388,9 +389,10 @@ async function openAction(action,value) {
       field('Teman yang bertukar','<select name="partner" required><option value="">Pilih petugas</option>'+members.map(m=>option(m.member_id,m.full_name+' · '+memberStudy(m))).join('')+'</select>')+
       field('Tanggal jadwal teman',dateInput('partner_date')),persist('/picket-swaps','POST',x=>({...x,partner:Number(x.partner)})),'Kirim permintaan');
   }
-  if(['swap-approve','swap-reject'].includes(action)){
-    const approve=action==='swap-approve';
-    showDialog(approve?'Setujui pertukaran':'Tolak pertukaran',approve?'Kedua petugas akan bertukar jadwal pada dua tanggal yang diajukan.':'Kedua petugas tetap mengikuti jadwal semula.',persist('/picket-swaps/'+value,'PATCH',()=>({state:approve?'approved':'rejected'})),approve?'Setujui':'Tolak');
+  if(['swap-approve','swap-reject','review-approve','review-reject'].includes(action)){
+    const review=action.startsWith('review-');
+    const approve=action.endsWith('-approve');
+    showDialog(approve?'Setujui pertukaran':'Tolak pertukaran',approve?(review?'Jadwal kedua petugas akan ditukar pada dua tanggal yang diajukan.':'Permintaan diteruskan ke admin. Jadwal tetap sampai admin menyetujui.'):'Kedua petugas tetap mengikuti jadwal semula.',persist((review?'/admin':'')+'/picket-swaps/'+value,'PATCH',()=>({state:approve?'approved':'rejected'})),approve?'Setujui':'Tolak');
   }
   if(action==='picket-add') {
     const members=await api('/admin/members'),day=state.day;
@@ -520,6 +522,21 @@ root.addEventListener('submit',async event=>{
 async function getSession(boot=false) {
   state.session=await api('/session');
   if(!state.session.user) {state.page='';renderAccount('signin');return;}
+  const lock=state.session.user.lock;
+  if(lock){
+    ++paintVersion;
+    if(dialog.open)dialog.close();
+    state.page='locked';
+    state.overview=null;
+    root.innerHTML=`<main class="content"><section class="panel" role="alert" style="max-width:34rem;margin:10vh auto;padding:2rem">
+      <p>ELITE · ${h(state.session.user.username)}</p><h1>Akun terkunci</h1>
+      <p>${Number(lock.violations)} keterlambatan belum diselesaikan. Akses terkunci setelah 3 kali terlambat dalam satu tahun kalender.</p>
+      <h2>Konsekuensi</h2><p style="white-space:pre-wrap;overflow-wrap:anywhere">${h(lock.lock_reason)}</p>
+      <p>Setelah selesai, hubungi admin untuk membuka akses.</p>
+      ${btn('Periksa akses','check-lock','primary')} ${btn('Keluar','logout','outline')}
+    </section></main>`;
+    return;
+  }
   if(boot) {
     state.page=currentPage();
     await paint({replace:true});
@@ -540,6 +557,7 @@ document.addEventListener('click',async event=>{
   if(!button||busy) return;
   const [action,value]=button.dataset.action.split(':');
   try {
+    if(action==='check-lock')return await getSession(true);
     if(action==='authMode') {renderAccount(value);$('#account-form input').focus();return;}
     if(action==='close') return dialog.close();
     if(action==='menu') {
@@ -608,7 +626,7 @@ document.addEventListener('input',event=>{
   }
 });
 document.addEventListener('keydown',event=>{
-  if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==='k'&&state.session?.user&&!dialog.open) {
+  if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==='k'&&state.session?.user&&!state.session.user.lock&&!dialog.open) {
     event.preventDefault();
     openCommand();
   }
@@ -680,10 +698,22 @@ async function refreshMembers(){
 document.addEventListener('visibilitychange',()=>refreshMembers().catch(()=>{}));
 let polling=false;
 setInterval(async()=>{
-  if(polling||!state.session?.user||document.hidden||dialog.open||busy) return;
+  if(polling||!state.session?.user||document.hidden||busy) return;
   polling=true;
   const version=paintVersion;
   try {
+    if(state.session.user.member_id){
+      const session=await api('/session');
+      if(version!==paintVersion||busy||!state.session?.user)return;
+      if(!session.user || JSON.stringify(session.user.lock)!==JSON.stringify(state.session.user.lock))return await getSession(true);
+      if(session.user.lock)return;
+    }
+    if(dialog.open||busy)return;
+    if(state.page==='piket'&&!state.session.user.owner_demo){
+      const swaps=await api('/picket-swaps');
+      if(version===paintVersion&&!busy&&!dialog.open&&JSON.stringify(swaps)!==state.swapKey)await paint();
+      return;
+    }
     if(state.page==='admin'&&state.tab==='members'){await refreshMembers();return;}
     if(!['dashboard','beranda','absensi','absensipiket'].includes(state.page))return;
     if(state.page==='beranda'&&!state.session.user.member_id)return;
@@ -757,7 +787,7 @@ setInterval(async()=>{
   } catch(error) {
     try {
       const session=await api('/session');
-      if(!session.user) await getSession();
+      if(!session.user||session.user.lock) await getSession();
     } catch { /* Browser may be offline. */ }
   } finally {polling=false;}
 },12000);

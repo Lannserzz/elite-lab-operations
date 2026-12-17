@@ -274,3 +274,7 @@ CREATE TABLE IF NOT EXISTS material_days(date date PRIMARY KEY, started_at times
 
 ALTER TABLE reports ADD COLUMN IF NOT EXISTS evidence_member_id integer REFERENCES members(id);
 CREATE UNIQUE INDEX IF NOT EXISTS personal_picket_report ON reports(date,evidence_member_id) WHERE evidence_member_id IS NOT NULL;
+
+ALTER TABLE picket_swaps ADD COLUMN IF NOT EXISTS partner_accepted_at timestamptz;
+ALTER TABLE picket_swaps ADD COLUMN IF NOT EXISTS reviewed_by integer REFERENCES users(id);
+ALTER TABLE picket_swaps ADD COLUMN IF NOT EXISTS decided_at timestamptz;

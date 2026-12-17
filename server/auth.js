@@ -35,13 +35,22 @@ export function authentication(app,db,cfg) {
   async function current(req) {
     const raw = cookie(req,'elite_session');
     if (!raw) return null;
-    return await first(db,`SELECT u.id,u.username,u.name,u.owner_demo,(u.role='admin' AND NOT u.owner_demo AND u.username=$2) AS super_admin,
+    const user=await first(db,`SELECT u.id,u.username,u.name,u.owner_demo,(u.role='admin' AND NOT u.owner_demo AND u.username=$2) AS super_admin,
       (SELECT m.id FROM members m LEFT JOIN picket_accounts pa ON pa.member_id=m.id WHERE m.is_active AND (m.user_id=u.id OR pa.user_id=u.id) ORDER BY (pa.user_id=u.id) DESC NULLS LAST LIMIT 1) AS member_id,CASE WHEN u.owner_demo THEN coalesce(s.view_role,u.role) ELSE u.role END AS role
       FROM sessions s JOIN users u ON u.id=s.user_id
       WHERE s.token_hash=$1 AND s.expires_at > now() AND u.status='active'`,digest(raw),cfg.adminUsername) ?? null;
+    if(user?.member_id && !user.super_admin && !user.owner_demo){
+      const lock=await first(db,`SELECT lock_reason,
+        (SELECT count(*)::int FROM attendances WHERE member_id=m.id AND status='present'
+          AND check_in_time>late_after AND NOT late_resolved) AS violations
+        FROM members m WHERE id=$1 AND lock_reason IS NOT NULL`,user.member_id);
+      if(lock)user.lock=lock;
+    }
+    return user;
   }
   app.post('/api/auth/change-password',async(req,res)=>{
     const user=await current(req);
+    if(user?.lock)throw fail(423,'Akun terkunci.');
     if(!user||user.owner_demo)throw fail(403,'Masuk dengan akun pribadi.');
     const {current_password,password}=z.object({current_password:z.string().min(1).max(128),password:z.string().min(8).max(128)}).parse(req.body);
     const recovery=token();
@@ -108,6 +117,7 @@ export function authentication(app,db,cfg) {
   return async (req,res,next)=>{
     req.user=await current(req);
     if (!req.user) throw fail(401,'Silakan masuk terlebih dahulu.');
+    if(req.user.lock)return res.status(423).json({error:'Akun terkunci.',lock:req.user.lock});
     next();
   };
 }
