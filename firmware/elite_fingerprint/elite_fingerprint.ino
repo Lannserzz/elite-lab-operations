@@ -7,6 +7,7 @@
 #include <time.h>
 #include "secrets.h"
 #include "wifi_setup.h"
+#include "scan_led.h"
 
 #if !defined(CONFIG_IDF_TARGET_ESP32)
 #error "Pilih board ESP32S sebelum kompilasi."
@@ -58,6 +59,11 @@ int post(const char* path, const String& json, bool reportResult = false, String
   if (status > 0 && reportResult) {
     if (status == 200) {
       const String body = http.getString();
+      if (body.indexOf("\"type\":\"IN\"") >= 0 || body.indexOf("\"type\":\"OUT\"") >= 0) {
+        ScanLed::accepted();
+      } else {
+        ScanLed::rejected();
+      }
       if (body.indexOf("\"OUT\"") >= 0) Serial.println("Absen pulang tercatat.");
       else if (body.indexOf("\"IN\"") >= 0) Serial.println("Absen masuk tercatat.");
       else Serial.println("Scan diterima; tidak ada perubahan presensi.");
@@ -119,6 +125,7 @@ void operatorInput() {
 
 void setup() {
   Serial.begin(115200);
+  ScanLed::begin();
   sensor.begin(SENSOR_BAUD);
   sensorUart.end();
   sensorUart.begin(SENSOR_BAUD, SERIAL_8N1, SENSOR_RX_PIN, SENSOR_TX_PIN);
@@ -137,6 +144,7 @@ void loop() {
     lastScanDay = day;
     nextHeartbeat = millis();
     saturdaySessionId = "";
+    if (!pendingBody.isEmpty()) ScanLed::rejected();
     pendingBody = "";
     if (day == 6) fingerHeld = true;
   }
@@ -155,6 +163,7 @@ void loop() {
         if (response.charAt(value + 36) == '"') session = response.substring(value, value + 36);
       }
       if (session != saturdaySessionId) {
+        if (!pendingBody.isEmpty()) ScanLed::rejected();
         pendingBody = "";
         fingerHeld = true;
         Serial.println(session.isEmpty() ? "Sesi fingerprint Sabtu ditutup." : "Sesi fingerprint Sabtu dibuka.");
@@ -167,15 +176,23 @@ void loop() {
   }
   const bool canScan = (day >= 1 && day <= 5) ||
     (day == 6 && online && !saturdaySessionId.isEmpty() && millis() - saturdayPermitAt <= 12000);
-  if (!canScan && !pendingDiagnostic) pendingBody = "";
+  if (!canScan && !pendingDiagnostic && !pendingBody.isEmpty()) {
+    ScanLed::rejected();
+    pendingBody = "";
+  }
   if (!pendingBody.isEmpty() && millis() - scanAt >= 30000) {
     pendingBody = "";
+    ScanLed::rejected();
     Serial.println("Scan kedaluwarsa. Periksa koneksi lalu tempel ulang.");
   }
   if (!pendingBody.isEmpty() && deadline(nextAttempt)) {
     const int status = post(pendingDiagnostic ? "/api/iot/scan-diagnostic" : "/api/iot/fingerprint-attendance",
                             pendingBody, !pendingDiagnostic);
     if ((status >= 200 && status < 300) || (status >= 400 && status < 500 && status != 408 && status != 425 && status != 429)) pendingBody = "";
+    if (!pendingDiagnostic && status != 200) {
+      if (pendingBody.isEmpty()) ScanLed::rejected();
+      else ScanLed::networkError();
+    }
     nextAttempt = millis() + 2500;
   }
   if (sensorReady && pendingBody.isEmpty()) {
@@ -183,6 +200,7 @@ void loop() {
     if (image == FINGERPRINT_NOFINGER) fingerHeld = false;
     else if (!fingerHeld) {
       fingerHeld = true;
+      ScanLed::processing();
       const char* diagnostic = nullptr;
       if (image == FINGERPRINT_OK) {
         const uint8_t conversion = sensor.image2Tz();
@@ -200,6 +218,7 @@ void loop() {
       String body = String("{\"device_id\":\"") + DEVICE_ID + "\",\"event_id\":\"" + eventId() + "\"";
       if (day == 6 && !saturdaySessionId.isEmpty()) body += ",\"session_id\":\"" + saturdaySessionId + "\"";
       if (pendingDiagnostic) {
+        ScanLed::rejected();
         pendingBody = body + ",\"status\":\"" + diagnostic + "\"}";
         Serial.printf("Status scan: %s\n", diagnostic);
       } else {
