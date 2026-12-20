@@ -149,6 +149,12 @@ void loop() {
     if (day == 6) fingerHeld = true;
   }
   const bool online = WiFi.status() == WL_CONNECTED;
+  static bool wasOnline = false;
+  static bool serverReady = false;
+  ScanLed::searching = !online;
+  if (online && !wasOnline) nextHeartbeat = millis();
+  if (!online) serverReady = false;
+  wasOnline = online;
   if (day >= 0 && online && deadline(nextHeartbeat)) {
     const String body = String("{\"device_id\":\"") + DEVICE_ID +
       "\",\"sensor_ready\":" + (sensorReady ? "true" : "false") + "}";
@@ -171,6 +177,8 @@ void loop() {
       saturdaySessionId = session;
       if (!session.isEmpty()) saturdayPermitAt = millis();
     }
+    if (status == 200 && !serverReady && pendingBody.isEmpty()) ScanLed::connected();
+    serverReady = status == 200;
     Serial.printf("Heartbeat HTTP %d\n", status);
     nextHeartbeat = millis() + (day == 6 ? 5000 : 30000);
   }
@@ -200,7 +208,7 @@ void loop() {
     if (image == FINGERPRINT_NOFINGER) fingerHeld = false;
     else if (!fingerHeld) {
       fingerHeld = true;
-      ScanLed::processing();
+      if (canScan) ScanLed::processing();
       const char* diagnostic = nullptr;
       if (image == FINGERPRINT_OK) {
         const uint8_t conversion = sensor.image2Tz();
@@ -218,7 +226,11 @@ void loop() {
       String body = String("{\"device_id\":\"") + DEVICE_ID + "\",\"event_id\":\"" + eventId() + "\"";
       if (day == 6 && !saturdaySessionId.isEmpty()) body += ",\"session_id\":\"" + saturdaySessionId + "\"";
       if (pendingDiagnostic) {
-        ScanLed::rejected();
+        if (canScan) ScanLed::rejected();
+        else {
+          ScanLed::closed();
+          Serial.println(day < 0 ? "Waktu belum tersinkron." : "Di luar jadwal atau sesi ditutup. Presensi tidak dicatat.");
+        }
         pendingBody = body + ",\"status\":\"" + diagnostic + "\"}";
         Serial.printf("Status scan: %s\n", diagnostic);
       } else {
