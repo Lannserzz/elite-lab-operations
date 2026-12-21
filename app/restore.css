@@ -1,0 +1,18 @@
+.restore-view{max-width:960px;margin:auto;padding:clamp(24px,5vw,60px) 5vw;color:#192031}
+.restore-view p{display:flex;align-items:center;gap:10px;font-size:1rem;font-weight:600;margin:0 0 24px}
+.restore-view p::before{content:"";width:16px;height:16px;border-radius:50%;border:3px solid #eadfd0;border-top-color:#cb6215}
+.restore-cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.restore-cards div{background:white;border:1px solid #e7e4db;border-radius:16px;padding:24px}
+.restore-cards div:first-child{grid-column:1/-1;background:#192031}
+.restore-cards i{display:block;background:currentColor;opacity:.09;height:12px;border-radius:6px;width:88%}
+.restore-cards div:first-child i{color:white;opacity:.16}
+.restore-cards i:first-child{height:22px;width:46%;margin-bottom:22px}
+.restore-cards i:last-child{margin-top:12px;width:64%}
+.restore-help{margin-top:24px;animation:elite-wait 8s step-end both}
+.restore-help a{color:#954409;text-decoration:underline;padding:10px 4px}
+@keyframes elite-wait{from{visibility:hidden}to{visibility:visible}}
+@media(max-width:600px){.restore-cards{grid-template-columns:1fr}}
+@media(prefers-reduced-motion:no-preference){
+  .restore-view p::before{animation:elite-turn 1s linear infinite}
+  @keyframes elite-turn{to{transform:rotate(360deg)}}
+}
