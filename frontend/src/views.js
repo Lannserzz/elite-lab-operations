@@ -201,12 +201,13 @@ export function gallery(items,isAdmin,day) {
 }
 
 const memberGradeOptions=[['10','X'],['11','XI'],['12','XII'],['99','Lainnya']];
-const divisionValue=value=>String(value??'').trim().replace(/\s+/g,' ').toLocaleLowerCase('id');
+const divisionLabel=value=>String(value??'').trim().replace(/\s+/g,' ').replace(/(?:\s+|\s*-\s*)\d+$/,'');
+const divisionValue=value=>divisionLabel(value).toLocaleLowerCase('id');
 
 function memberDirectoryFilters(members,filters){
   const divisions=new Map();
   for(const member of members){
-    const label=String(member.division??'').trim().replace(/\s+/g,' ');
+    const label=divisionLabel(member.division);
     const value=divisionValue(label);
     if(value&&!divisions.has(value))divisions.set(value,label);
   }
@@ -224,14 +225,16 @@ function memberActions(member,user){
   const actions=[];
   const account=member.username||member.picket_username;
   if(!user.owner_demo){
-    if(account)actions.push(btn('Ubah akun web','editWebAccount:'+member.id,'outline'));
-    else if(!member.user_id)actions.push(btn('Buat akun web','newAccount:'+member.id,'primary'));
+    if(account)actions.push(btn('Ubah akun web','editWebAccount:'+member.id,'outline member-account-action'));
+    else if(!member.user_id)actions.push(btn('Buat akun web','newAccount:'+member.id,'primary member-account-action'));
+  }
+  actions.push(btn('Tautkan fingerprint','link:'+member.id,'outline','fingerprint'),
+    btn('Edit','editMember:'+member.id,'outline'),btn('Hapus','removeMember:'+member.id,'outline'));
+  if(!user.owner_demo){
     if(!member.user_id)actions.push(btn('Tautkan akun piket','duty-account:'+member.id,'outline'));
     if(member.fingerprint_id==null)actions.push(btn('Daftarkan sidik jari','enroll:'+member.id,'primary','fingerprint'));
   }
   if(member.lock_reason)actions.push(btn('Selesaikan konsekuensi','unlock:'+member.id,'outline'));
-  actions.push(btn('Tautkan fingerprint','link:'+member.id,'outline','fingerprint'),
-    btn('Edit','editMember:'+member.id,'outline'),btn('Hapus','removeMember:'+member.id,'outline'));
   return `<div class="member-actions">${actions.join('')}</div>`;
 }
 

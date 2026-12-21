@@ -401,3 +401,5 @@ td small {white-space:normal}
 }
 .member-actions .btn { flex: 0 0 auto; min-height: 36px; }
 .member-actions .btn:hover { transform: none; }
+
+.member-actions .member-account-action { min-width: 8.5rem; }

@@ -35,12 +35,14 @@ test('Pilihan petugas tetap berurutan lintas jurusan dan rombel',()=>{
 test('Daftar anggota menampilkan filter kelas dan jurusan serta opsi edit akun piket',()=>{
   const members=[
     {id:1,full_name:'Citra Tingkat Atas',class_name:'XII',division:'TEI',username:'citra',user_id:7},
-    {id:2,full_name:'Andi Piket',class_name:'Kelas 10',division:' RPL ',picket_username:'andi'},
-    {id:3,full_name:'Budi Tingkat Tengah',class_name:'XI',division:'rpl'},
+    {id:2,full_name:'Andi Piket',class_name:'Kelas 10',division:' RPL 1 ',picket_username:'andi'},
+    {id:3,full_name:'Budi Tingkat Tengah',class_name:'XI',division:'rpl-3'},
   ];
   const page=adminPanel('members',members,{});
   assert.match(page,/<select id="member-filter-grade">/);
   assert.match(page,/<select id="member-filter-division">/);
+  assert.match(page,/<option value="rpl">RPL<\/option>/i);
+  assert.doesNotMatch(page,/<option value="rpl[ -]\d+">/i);
   assert.match(page,/Andi Piket[\s\S]*Budi Tingkat Tengah[\s\S]*Citra Tingkat Atas/);
   const filtered=memberDirectoryResults(members,{},{grade:'10',division:'rpl'});
   assert.match(filtered,/1 dari 3 anggota/);
