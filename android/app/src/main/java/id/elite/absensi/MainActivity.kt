@@ -6,6 +6,8 @@ import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.net.Uri
 import android.os.Bundle
 import android.print.PrintManager
@@ -47,7 +49,9 @@ private const val MAX_EXCEL_BYTES = 8 * 1024 * 1024
 class MainActivity : ComponentActivity() {
     private lateinit var web: WebView
     private lateinit var progress: ProgressBar
-    private lateinit var offline: LinearLayout
+    private lateinit var errorPanel: LinearLayout
+    private lateinit var errorMessage: TextView
+    private var failedPortalUrl: String? = null
     private var cameraRequest: PermissionRequest? = null
     private var pendingExport: File? = null
 
@@ -115,25 +119,29 @@ class MainActivity : ComponentActivity() {
             setAcceptThirdPartyCookies(web, false)
         }
         content.addView(web, FrameLayout.LayoutParams(-1, -1))
-        offline = LinearLayout(this).apply {
+        errorPanel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
             val padding = (24 * resources.displayMetrics.density).toInt()
             setPadding(padding, padding, padding, padding)
             setBackgroundColor(Color.rgb(250, 248, 242))
-            addView(TextView(context).apply {
-                text = "Portal ELITE belum bisa dibuka."
+            errorMessage = TextView(context).apply {
+                setText(R.string.portal_unavailable)
                 textSize = 18f
                 gravity = Gravity.CENTER
                 setTextColor(background)
-            })
+            }
+            addView(errorMessage)
             addView(Button(context).apply {
-                text = "Coba lagi"
-                setOnClickListener { web.reload() }
+                setText(R.string.portal_retry)
+                setOnClickListener {
+                    val retryUrl = failedPortalUrl ?: PORTAL
+                    web.loadUrl(retryUrl)
+                }
             })
             visibility = View.GONE
         }
-        content.addView(offline, FrameLayout.LayoutParams(-1, -1))
+        content.addView(errorPanel, FrameLayout.LayoutParams(-1, -1))
         progress = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal)
         val progressHeight = (3 * resources.displayMetrics.density).toInt().coerceAtLeast(1)
         content.addView(progress, FrameLayout.LayoutParams(-1, progressHeight, Gravity.TOP))
@@ -155,7 +163,8 @@ class MainActivity : ComponentActivity() {
             }
 
             override fun onPageStarted(view: WebView, url: String, favicon: android.graphics.Bitmap?) {
-                offline.visibility = View.GONE
+                failedPortalUrl = null
+                errorPanel.visibility = View.GONE
             }
 
             override fun onPageFinished(view: WebView, url: String) {
@@ -163,11 +172,19 @@ class MainActivity : ComponentActivity() {
             }
 
             override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
-                if (request.isForMainFrame) offline.visibility = View.VISIBLE
+                if (!request.isForMainFrame || !isPortal(request.url)) return
+                val message = if (hasInternetConnection()) {
+                    R.string.portal_unavailable
+                } else {
+                    R.string.portal_offline
+                }
+                showPortalError(request.url, message)
             }
 
             override fun onReceivedHttpError(view: WebView, request: WebResourceRequest, response: WebResourceResponse) {
-                if (request.isForMainFrame && response.statusCode >= 500) offline.visibility = View.VISIBLE
+                if (request.isForMainFrame && isPortal(request.url) && response.statusCode >= 500) {
+                    showPortalError(request.url, R.string.portal_unavailable)
+                }
             }
         }
         web.webChromeClient = object : WebChromeClient() {
@@ -209,6 +226,19 @@ class MainActivity : ComponentActivity() {
         pendingExport = savedInstanceState?.getString("exportFile")?.let { File(cacheDir, it) }
         val history = savedInstanceState?.getBundle("webHistory")
         if (history == null || web.restoreState(history) == null) web.loadUrl(PORTAL)
+    }
+
+    private fun hasInternetConnection(): Boolean {
+        val connectivity = getSystemService(ConnectivityManager::class.java)
+        val network = connectivity.activeNetwork ?: return false
+        val capabilities = connectivity.getNetworkCapabilities(network) ?: return false
+        return capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+    }
+
+    private fun showPortalError(url: Uri, message: Int) {
+        failedPortalUrl = url.toString()
+        errorMessage.setText(message)
+        errorPanel.visibility = View.VISIBLE
     }
 
     private fun installPortalActions() {

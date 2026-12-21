@@ -1,0 +1,5 @@
+<resources>
+    <string name="portal_offline">Portal ELITE belum bisa dibuka karena HP ini tidak terhubung ke internet.</string>
+    <string name="portal_unavailable">Portal ELITE belum bisa dibuka. Coba lagi sebentar lagi.</string>
+    <string name="portal_retry">Coba lagi</string>
+</resources>

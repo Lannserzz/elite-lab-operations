@@ -1,7 +1,0 @@
-<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-    <item
-        android:drawable="@drawable/elite_logo"
-        android:gravity="center"
-        android:height="21dp"
-        android:width="63dp" />
-</layer-list>
