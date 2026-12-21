@@ -350,3 +350,34 @@ td small {white-space:normal}
   body:has(dialog.recap-print[open]) #app, dialog.recap-print button, dialog.recap-print .dialog-actions { display:none !important; }
   dialog.recap-print[open], dialog.recap-print form, dialog.recap-print .dialog-content, dialog.recap-print .table-wrap { position:static; max-height:none; height:auto; overflow:visible; width:100%; max-width:none; box-shadow:none; border:0; }
 }
+
+/* A portrait phone can report a desktop layout width in an in-app browser. */
+@media (min-width:761px) and (max-aspect-ratio: 3/5) {
+  html:has(.public-site) { font-size:max(1rem,3.8vw) }
+  .public-site { font-size:1rem }
+  .public-site .public-nav,.public-site .public-body { max-width:none }
+  .public-site .public-nav img,.club-footer .footer-grid img { width:6rem }
+  .public-site .guide-grid,.club-footer .footer-grid { grid-template-columns:minmax(0,1fr);max-width:none }
+  .public-site .week-grid { grid-template-columns:repeat(3,minmax(0,1fr)) }
+  .public-site .auth-panel h2,.public-site .field-guide h2,.public-site .week-board h2 { font-size:1.5rem }
+  .public-site .btn,.public-site .auth-tabs button,.public-site .auth-panel input { font-size:1rem;padding:.65rem .8rem }
+}
+@media (max-width:900px), (max-aspect-ratio:3/5) {
+  .public-site { min-height:100svh;overflow-wrap:anywhere }
+  .public-site .public-nav { padding:.75rem 4vw }
+  .public-site .public-body { padding:.75rem 4vw 1.5rem }
+  .public-grid { grid-template-columns:minmax(0,1fr);gap:1rem }
+  .public-grid .club-hero.public-hero { display:block;min-height:0;padding:1.15rem 1.25rem;border-radius:1rem }
+  .public-grid .public-hero .club-intro { display:block;padding:0;max-width:none }
+  .public-grid .public-hero .club-intro h1 { margin:.6rem 0 0;max-width:none;font-size:clamp(2rem,10vw,3rem);line-height:.98 }
+  .public-grid .public-hero .club-lede { display:none }
+  .public-grid .auth-panel { padding:1.1rem;min-width:0;border-radius:1rem }
+  .public-grid .auth-tabs { margin-bottom:1rem }
+  .public-grid .auth-panel form { gap:.8rem;margin-top:1rem }
+  .public-site .auth-panel input { width:100%;box-sizing:border-box;font-size:max(1rem,16px);min-width:0;min-height:2.9rem }
+  .public-site .auth-tabs button,.public-site .btn { min-height:2.75rem;touch-action:manipulation }
+  .public-site .auth-panel .btn { width:100%;justify-content:center;margin-top:.45rem }
+  .public-site .auth-panel button[type=submit] { min-height:3rem;font-size:1rem;margin-top:0 }
+  .public-site .auth-panel .btn+ .btn { margin-left:0 }
+  .club-footer .footer-grid>* { min-width:0 }
+}

@@ -7,6 +7,7 @@ import '../frontend/src/club.css';
 const title='ELITE • Robotik SMKN 2 Surabaya';
 const description='Ruang anggota Electronic Innovation Center. Lihat jadwal piket, absensi ekskul Sabtu, dan dokumentasi kegiatan ELITE.';
 const image={url:'/elite-share.png',width:1200,height:630,alt:'ELITE — Electronic Innovation Center, Robotik SMKN 2 Surabaya'};
+export const viewport={width:'device-width',initialScale:1,viewportFit:'auto'};
 export const metadata={
   metadataBase:new URL(process.env.APP_URL || 'https://eliteabsensi.vercel.app'),
   title,description,icons:{icon:'/favicon.svg'},
