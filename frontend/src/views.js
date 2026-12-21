@@ -1,5 +1,6 @@
 const eliteLogo='/elite-logo.png';
 import { badge,btn,days,memberStudy,empty,formatDate,h,icon,initials,reports,roster,shortTime,tags } from './ui.js';
+import { memberGrade,orderedMembers } from './member-order.js';
 import { metricCards,operationsBoard,quickNav,recentActivity,reviewQueue } from './operations-view.js';
 
 export const pages=[
@@ -198,14 +199,67 @@ export function picketAttendance(date,items,photos,admin,adjustments,canAdjust,c
 export function gallery(items,isAdmin,day) {
   return heading('GALERI ELITE','Dokumentasi Foto','Arsip kegiatan dan sesi praktik bersama ELITE.',isAdmin?btn('Unggah dokumentasi','upload:dokumentasi','primary','camera'):'')+'<label>Tanggal kegiatan<input id="gallery-date" type="date" value="'+h(day)+'"></label>'+reports(items,isAdmin)+moreReports(items);
 }
-export function adminPanel(tab,data,user,day) {
+
+const memberGradeOptions=[['10','X'],['11','XI'],['12','XII'],['99','Lainnya']];
+const divisionValue=value=>String(value??'').trim().replace(/\s+/g,' ').toLocaleLowerCase('id');
+
+function memberDirectoryFilters(members,filters){
+  const divisions=new Map();
+  for(const member of members){
+    const label=String(member.division??'').trim().replace(/\s+/g,' ');
+    const value=divisionValue(label);
+    if(value&&!divisions.has(value))divisions.set(value,label);
+  }
+  if(filters.division&&!divisions.has(filters.division))divisions.set(filters.division,filters.division);
+  const majors=[...divisions].sort((a,b)=>a[1].localeCompare(b[1],'id',{numeric:true}));
+  const grades=memberGradeOptions.filter(([value])=>value!=='99'||filters.grade==='99'||members.some(m=>memberGrade(m)===99));
+  const options=(items, selected)=>items.map(([value,label])=>`<option value="${h(value)}"${value===selected?' selected':''}>${h(label)}</option>`).join('');
+  return `<div class="member-filters">
+    <label>Kelas<select id="member-filter-grade">${options([['','Semua kelas'],...grades],filters.grade)}</select></label>
+    <label>Jurusan<select id="member-filter-division">${options([['','Semua jurusan'],...majors],filters.division)}</select></label>
+  </div>`;
+}
+
+function memberActions(member,user){
+  const actions=[];
+  const account=member.username||member.picket_username;
+  if(!user.owner_demo){
+    if(account)actions.push(btn('Ubah akun web','editWebAccount:'+member.id,'outline'));
+    else if(!member.user_id)actions.push(btn('Buat akun web','newAccount:'+member.id,'primary'));
+    if(!member.user_id)actions.push(btn('Tautkan akun piket','duty-account:'+member.id,'outline'));
+    if(member.fingerprint_id==null)actions.push(btn('Daftarkan sidik jari','enroll:'+member.id,'primary','fingerprint'));
+  }
+  if(member.lock_reason)actions.push(btn('Selesaikan konsekuensi','unlock:'+member.id,'outline'));
+  actions.push(btn('Tautkan fingerprint','link:'+member.id,'outline','fingerprint'),
+    btn('Edit','editMember:'+member.id,'outline'),btn('Hapus','removeMember:'+member.id,'outline'));
+  return `<div class="member-actions">${actions.join('')}</div>`;
+}
+
+export function memberDirectoryResults(data,user,filters={}){
+  const members=orderedMembers(data.filter(member=>
+    (!filters.grade||String(memberGrade(member))===filters.grade)&&
+    (!filters.division||divisionValue(member.division)===filters.division)
+  ));
+  const count=`<p class="member-result-count" role="status">${members.length} dari ${data.length} anggota</p>`;
+  if(!members.length)return count+empty(data.length?'Tidak ada anggota yang cocok dengan filter.':'Belum ada anggota.');
+  return count+`<div class="table-wrap panel member-table"><table>
+    <thead><tr><th>Anggota</th><th>Sumber data</th><th>Slot fingerprint</th><th>Tindakan</th></tr></thead>
+    <tbody>${members.map(m=>`<tr>
+      <td><strong>${h(m.full_name)}</strong><small>${h(memberStudy(m))}</small></td>
+      <td>${m.source==='register'?'Dari pendaftaran':'Ditambah admin'}<small>${m.username?'Akun login: '+h(m.username):m.picket_username?'Akun piket: '+h(m.picket_username):'Tanpa akun login'}</small></td>
+      <td class="mono">${m.fingerprint_id??'Belum terdaftar'}</td>
+      <td>${memberActions(m,user)}</td>
+    </tr>`).join('')}</tbody></table></div>`;
+}
+
+export function adminPanel(tab,data,user,day,memberFilters={grade:'',division:''}) {
   const tabs=[['queue','Verifikasi Foto'],['members','Daftar Anggota'],['users','Akses akun'],['audit','Riwayat Perubahan']];
   const head=heading('MANAJEMEN','Panel Admin','Kelola verifikasi, data anggota, dan akses portal.')+
     '<div class="tabs admin-tabs" aria-label="Bagian admin">'+tabs.map(([key,label])=>`<button data-action="adminTab:${key}" aria-pressed="${tab===key}">${label}</button>`).join('')+'</div>';
   if(tab==='queue') return head+'<label>Tanggal kegiatan<input type="date" id="queue-date" value="'+h(day)+'"></label>'+section('Antrean Foto','Laporan piket dan dokumentasi yang menunggu pemeriksaan.')+'<div class="ops-panel">'+reviewQueue(data)+'</div>'+moreReports(data);
   if(tab==='audit') return head+'<label>Tanggal perubahan<input type="date" id="audit-date" value="'+h(day)+'"></label>'+section('Riwayat Perubahan','30 tindakan admin terbaru yang tercatat.')+'<div class="ops-panel">'+recentActivity(data,true)+'</div>';
   if(tab==='members') return head+section('Daftar Anggota',user.owner_demo?'Anggota demo tersimpan di browser ini. Untuk daftar bersama di HP dan laptop, gunakan akun admin asli.':'Daftar anggota bersama untuk semua perangkat. Perubahan diperbarui otomatis.',btn('Tambah anggota','member','primary','plus'))+
-    (data.length?`<div class="table-wrap panel"><table><thead><tr><th>Anggota</th><th>Sumber data</th><th>Slot fingerprint</th><th>Tindakan</th></tr></thead><tbody>${data.map(m=>`<tr><td><strong>${h(m.full_name)}</strong><small>${h(memberStudy(m))}</small></td><td>${m.source==='register'?'Dari pendaftaran':'Ditambah admin'}<small>${m.username?'Akun login: '+h(m.username):m.picket_username?'Akun piket: '+h(m.picket_username):'Tanpa akun login'}</small></td><td class="mono">${m.fingerprint_id??'Belum terdaftar'}</td><td>${!user.owner_demo&&!m.user_id&&!m.picket_username?btn('Buat akun web','newAccount:'+m.id,'primary'):''} ${!user.owner_demo&&m.username?btn('Ubah akun web','editWebAccount:'+m.id,'outline')+' ':''}${!user.owner_demo&&!m.user_id?btn('Tautkan akun piket','duty-account:'+m.id,'outline'):''}${m.lock_reason?btn('Selesaikan konsekuensi','unlock:'+m.id,'outline'):''}${(!user.owner_demo&&m.fingerprint_id==null?btn('Daftarkan sidik jari','enroll:'+m.id,'primary','fingerprint')+' ':'')+btn('Tautkan fingerprint','link:'+m.id,'outline','fingerprint')+' '+btn('Edit','editMember:'+m.id,'outline')+' '+btn('Hapus','removeMember:'+m.id,'outline')}</td></tr>`).join('')}</tbody></table></div>`:empty('Belum ada anggota.'));
+    memberDirectoryFilters(data,memberFilters)+`<div id="member-directory-results">${memberDirectoryResults(data,user,memberFilters)}</div>`;
   return head+section('Daftar akses akun','Periksa identitas pendaftar sebelum mengaktifkan akses.',btn('Aktifkan akun','invite','primary','users'))+
     `<div class="table-wrap panel"><table><thead><tr><th>Username</th><th>Peran</th><th>Akses</th><th>Tindakan</th></tr></thead><tbody>${data.map(u=>`<tr><td><strong>${h(u.username)}</strong><small>${h([u.full_name||u.name,u.division,u.class_name].filter(Boolean).join(' · '))}</small></td><td>${badge(u.username===user.username&&user.super_admin?'Super Admin':u.role==='admin'?'Admin':u.is_member?'Anggota':'Pengunjung')}</td><td>${({pending:'Menunggu persetujuan',active:u.signed_in?'Aktif':'Diundang',inactive:'Nonaktif',disabled:'Diblokir'})[u.status||(u.is_active?'active':'inactive')]}</td><td>${user.super_admin&&u.id!==user.id&&u.status==='active'?btn(u.role==='admin'?'Cabut peran admin':'Jadikan admin','changeRole:'+u.id,'outline'):''} ${u.role==='viewer'||u.id===user.id?btn('Kode pemulihan','recovery:'+u.id,'outline'):''} ${u.is_active&&u.id!==user.id&&u.role!=='admin'?btn('Cabut akses','revoke:'+u.id,'outline'):(!u.is_active&&u.signed_in?btn(u.status==='pending'?'Setujui':'Aktifkan','approve:'+u.id,'primary'):'—')}</td></tr>`).join('')}</tbody></table></div>`;
 }

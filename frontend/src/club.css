@@ -381,3 +381,23 @@ td small {white-space:normal}
   .public-site .auth-panel .btn+ .btn { margin-left:0 }
   .club-footer .footer-grid>* { min-width:0 }
 }
+
+.member-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 0 0 12px;
+}
+.member-filters label { flex: 0 1 13rem; min-width: 0; }
+.member-filters select { width: 100%; min-height: 40px; }
+.member-result-count { margin: 0 0 10px; color: var(--muted); font-size: .86rem; }
+.member-table td { vertical-align: middle; }
+.member-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 15rem;
+}
+.member-actions .btn { flex: 0 0 auto; min-height: 36px; }
+.member-actions .btn:hover { transform: none; }

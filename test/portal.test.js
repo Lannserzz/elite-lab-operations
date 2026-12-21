@@ -391,6 +391,15 @@ test('Alur admin, pelihat, foto, dan sinkronisasi ESP32S',async t=>{
   assert.equal((await heartbeat()).result.scan_enabled,false);
   assert.equal((await scan({body:{event_id:randomUUID(),session_id:reopened}})).status,403);
 
+  const updatedPicketLogin={username:'partner.standard',password:'picket-test-reset'};
+  assert.equal((await call('/admin/members/'+partner.member_id+'/account',{method:'PATCH',cookie:admin,body:updatedPicketLogin})).status,204);
+  const updatedPicket=await call('/auth/signin',{method:'POST',body:updatedPicketLogin});
+  assert.equal(updatedPicket.status,200);
+  assert.equal((await call('/session',{cookie:updatedPicket.cookie})).result.user.member_id,partner.member_id);
+  assert.equal((await call('/admin/members',{cookie:admin})).result.find(m=>m.id===partner.member_id).picket_username,updatedPicketLogin.username);
+  assert.equal((await call('/session',{cookie:partnerCookie})).result.user,null);
+
+
 });
 
 test('Login demo memakai tabel akun yang sama dan tetap terbatas',async t=>{

@@ -396,10 +396,11 @@ export function registerRoutes(app,db,cfg) {
     if(username===cfg.adminUsername||username===cfg.demoUsername)throw fail(409,'Username ini dicadangkan.');
     const hash=await passwordHash(password);
     await db.transaction(async tx=>{
-      const member=await first(tx,'SELECT id,full_name,user_id FROM members WHERE id=$1 AND is_active FOR UPDATE',memberId);
-      if(!member?.user_id)throw fail(404,'Akun web anggota tidak ditemukan.');
-      const accounts=await rows(tx,'SELECT id,username,name,role,status,owner_demo FROM users WHERE id=$1 OR username=$2 ORDER BY id FOR UPDATE',member.user_id,username);
-      const account=accounts.find(u=>u.id===member.user_id);
+      const member=await first(tx,`SELECT m.full_name,COALESCE(m.user_id,(SELECT p.user_id FROM picket_accounts p WHERE p.member_id=m.id)) AS account_id
+        FROM members m WHERE m.id=$1 AND m.is_active FOR UPDATE`,memberId);
+      if(!member?.account_id)throw fail(404,'Akun web anggota tidak ditemukan.');
+      const accounts=await rows(tx,'SELECT id,username,name,role,status,owner_demo FROM users WHERE id=$1 OR username=$2 ORDER BY id FOR UPDATE',member.account_id,username);
+      const account=accounts.find(u=>u.id===member.account_id);
       if(account?.role!=='viewer'||account.owner_demo||account.status!=='active')throw fail(409,'Akun ini tidak bisa diubah melalui daftar anggota.');
       const duplicate=accounts.find(u=>u.username===username&&u.id!==account.id);
       if(duplicate){

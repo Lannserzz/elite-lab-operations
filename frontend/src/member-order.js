@@ -2,12 +2,17 @@ const collator = new Intl.Collator('id', {numeric:true, sensitivity:'base'});
 const clean = value => String(value ?? '').trim().replace(/\s+/g,' ');
 const grades = new Map([['X',10],['XI',11],['XII',12],['10',10],['11',11],['12',12]]);
 
+const classGroup = member => clean(member.class_name).toUpperCase().replace(/^KELAS\s*/,'');
+const gradePattern = /^(XII|XI|X|10|11|12)(?!I|\d)/;
+const gradeRank = match => match ? grades.get(match[1]) : 99;
+export const memberGrade = member => gradeRank(classGroup(member).match(gradePattern));
+
 function key(row){
-  const group = clean(row.class_name).toUpperCase().replace(/^KELAS\s*/,'');
-  const match = group.match(/^(XII|XI|X|10|11|12)(?!I|\d)/);
+  const group = classGroup(row);
+  const match = group.match(gradePattern);
   return {
     division: clean(row.division),
-    grade: match ? grades.get(match[1]) : 99,
+    grade: gradeRank(match),
     section: match ? group.slice(match[0].length).replace(/^[ ._-]+/,'') : group,
     name: clean(row.full_name || row.name || row.username),
     id: row.member_id ?? row.id,

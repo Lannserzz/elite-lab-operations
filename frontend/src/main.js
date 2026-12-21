@@ -3,7 +3,7 @@ import { runSerialEnrollment } from './serial-enrollment.js';
 import { attendanceCameraMarkup,bindAttendanceCamera } from './attendance-camera.js';
 import { api as request,compress } from './api.js';
 import { initials,badge,btn,evidenceImages,evidenceViews,empty,formatDate,h,icon,roster,memberStudy } from './ui.js';
-import { dayRoster,adminPanel,attendance,attendanceTable,availablePages,dashboard,devicePanel,gallery,home,login,pages,picket,picketAttendance,picketRecap,saturdayScanPanel,shell } from './views.js';
+import { dayRoster,adminPanel,attendance,attendanceTable,availablePages,dashboard,devicePanel,gallery,home,login,memberDirectoryResults,pages,picket,picketAttendance,picketRecap,saturdayScanPanel,shell } from './views.js';
 import { commandLinks,recentActivity,trendChart } from './operations-view.js';
 
 import {demoMembers} from './demo-members.js';
@@ -16,7 +16,7 @@ function applyMotion(){
   document.documentElement.dataset.motion=reduced.matches?'calm':'on';
 }
 reduced.addEventListener('change',applyMotion);
-const state={day:0,date:'',statusFilter:'',attendanceSearch:'',period:7,insights:null,tab:'queue',page:'',items:[],photos:[],overview:null,session:null};
+const state={day:0,date:'',statusFilter:'',attendanceSearch:'',period:7,insights:null,tab:'queue',memberFilters:{grade:'',division:''},page:'',items:[],photos:[],overview:null,session:null};
 let busy=false,selectedForm,noticeTimer,paintVersion=0;
 // Only retain short-lived list reads in this tab. Never cache auth or device state.
 const listsCache=new Map();
@@ -218,7 +218,7 @@ async function paint({replace=false,append=false,direction=null}={}) {
       const entry=listsCache.get('/admin/audit');
       if(entry)listsCache.set('/admin/audit?date='+state.auditDate,{until:entry.until,promise:Promise.resolve(items)});
     }
-    output=adminPanel(tab,items,state.session.user,state.auditDate);
+    output=adminPanel(tab,items,state.session.user,state.auditDate,state.memberFilters);
   }
   if(version!==paintVersion) return;
   {
@@ -371,10 +371,11 @@ async function openAction(action,value) {
       persist('/admin/members/'+item.id+'/account','POST',v=>({username:v.username,password:v.password||undefined})),'Buat akun');
     return;
   }
-  if(action==='editWebAccount'&&item?.username&&isAdmin()){
+  const memberUsername=item?.username||item?.picket_username;
+  if(action==='editWebAccount'&&memberUsername&&isAdmin()){
     const names=item.full_name.toLowerCase().trim().split(/\s+/);
     const preferred=(names[0]==='muhammad'?names[1]:names[0])?.replace(/[^a-z0-9._-]/g,'');
-    const suggested=preferred?.length>=3?preferred:item.username;
+    const suggested=preferred?.length>=3?preferred:memberUsername;
     showDialog('Ubah akun web '+item.full_name,
       field('Username','<input name="username" required minlength="3" maxlength="40" autocomplete="off" value="'+h(suggested)+'">')+
       field('Kata sandi baru','<input name="password" type="password" autocomplete="new-password" minlength="8" maxlength="128" required>')+
@@ -790,6 +791,12 @@ document.addEventListener('change',async event=>{
     const note=$('#modal-form')?.elements.note;
     if(note) note.required=event.target.value==='rejected';
   }
+  if(event.target.id==='member-filter-grade'||event.target.id==='member-filter-division'){
+    const key=event.target.id==='member-filter-grade'?'grade':'division';
+    state.memberFilters[key]=event.target.value;
+    $('#member-directory-results').innerHTML=memberDirectoryResults(state.items,state.session.user,state.memberFilters);
+    return;
+  }
   if(event.target.id==='attendance-status') {state.statusFilter=event.target.value;drawAttendance();}
   if(event.target.id==='attendance-date'&&event.target.value) {
     if(new Date(event.target.value+'T12:00:00Z').getUTCDay()!==6){event.target.value=state.date;notice('Pilih hari Sabtu untuk melihat absensi ekskul.',true);return;}
@@ -835,7 +842,7 @@ async function refreshMembers(){
     const members=await api('/admin/members');
     if(version!==paintVersion||!viewingMembers()||JSON.stringify(members)===JSON.stringify(state.items))return;
     state.items=members;
-    $('#main').innerHTML=adminPanel('members',members,state.session.user);
+    $('#main').innerHTML=adminPanel('members',members,state.session.user,undefined,state.memberFilters);
   }finally{fetchingMembers=false;}
 }
 document.addEventListener('visibilitychange',()=>{invalidateLists();refreshMembers().catch(()=>{});});
