@@ -199,12 +199,15 @@ export function registerRoutes(app,db,cfg) {
     res.json(dates.map(r=>r.date));
   });
   app.get('/api/reports',async(req,res)=>{
-    const query=z.object({kind:reportKind.optional(),date:date.optional(),pending:z.enum(['true']).optional(),before:id.optional()}).parse(req.query);
+    const query=z.object({kind:reportKind.optional(),latest:z.literal('true').optional(),date:date.optional(),pending:z.enum(['true']).optional(),before:id.optional()}).parse(req.query);
     if(query.pending && req.user.role!=='admin') throw fail(403,'Antrean khusus admin.');
     res.json(await rows(db,reportQuery+` WHERE ($1::text IS NULL OR kind=$1)
       AND ($2::boolean = false OR verification_status='pending') AND ($3::integer IS NULL OR id<$3)
       AND ($4::date IS NULL OR date=$4) AND ($5 OR (kind='dokumentasi' AND verification_status='approved' OR submitted_by_username=$6))
-      ORDER BY id DESC LIMIT 24`,query.kind??null,Boolean(query.pending),query.before??null,query.date??null,req.user.role==='admin',req.user.username));
+      AND (NOT $7::boolean OR date=(SELECT max(r.date) FROM reports r
+        WHERE ($1::text IS NULL OR r.kind=$1) AND (NOT $2 OR r.verification_status='pending')
+        AND ($5 OR (r.kind='dokumentasi' AND r.verification_status='approved' OR r.submitted_by_username=$6))))
+      ORDER BY id DESC LIMIT 24`,query.kind??null,Boolean(query.pending),query.before??null,query.date??null,req.user.role==='admin',req.user.username,Boolean(query.latest)));
   });
   async function sendPhoto(req,res,bytes){
     const image=Buffer.from(bytes);

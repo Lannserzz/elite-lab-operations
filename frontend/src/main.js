@@ -18,7 +18,31 @@ function applyMotion(){
 reduced.addEventListener('change',applyMotion);
 const state={day:0,date:'',statusFilter:'',attendanceSearch:'',period:7,insights:null,tab:'queue',page:'',items:[],photos:[],overview:null,session:null};
 let busy=false,selectedForm,noticeTimer,paintVersion=0;
+// Only retain short-lived list reads in this tab. Never cache auth or device state.
+const listsCache=new Map();
+function invalidateLists(){
+  listsCache.clear();
+}
 async function api(path,method='GET',body){
+  if(method!=='GET'){
+    invalidateLists();
+    try{return await readApi(path,method,body);}
+    finally{invalidateLists();}
+  }
+  const cacheable=/^\/(admin\/(members|users)|picket|picket-swaps|picket-attendance|attendance|attendance-policy|reports)(?:\?|$)/.test(path);
+  if(!cacheable||state.session?.user?.owner_demo)return readApi(path,method,body);
+  const now=Date.now();
+  for(const [key,item] of listsCache)if(item.until<=now)listsCache.delete(key);
+  if(listsCache.has(path))return listsCache.get(path).promise;
+  const promise=readApi(path,method,body);
+  listsCache.set(path,{promise,until:now+8000});
+  try{return await promise;}
+  catch(error){
+    if(listsCache.get(path)?.promise===promise)listsCache.delete(path);
+    throw error;
+  }
+}
+async function readApi(path,method,body){
   const result=await loadData(path,method,body);
   return method==='GET'?orderResponse(path,result):result;
 }
@@ -119,6 +143,7 @@ async function paint({replace=false,append=false,direction=null}={}) {
   let output,items,photos,canLoadMore;
   if(page==='beranda'){
     const swaps=state.session.user.member_id?await api('/picket-swaps'):null;
+    if(version!==paintVersion)return;
     state.homeKey=JSON.stringify([overview.today,overview.picket,swaps]);
     output=home(overview,admin,state.session.user,swaps);
   }
@@ -141,6 +166,7 @@ async function paint({replace=false,append=false,direction=null}={}) {
   }
   if(page==='piket'){
     const [members,swaps]=await Promise.all([api('/picket?day='+day),state.session.user.owner_demo?null:api('/picket-swaps')]);
+    if(version!==paintVersion)return;
     state.swapKey=JSON.stringify(swaps);
     items=members;
     output=picket(state,items,admin,!state.session.user.owner_demo,swaps);
@@ -152,6 +178,7 @@ async function paint({replace=false,append=false,direction=null}={}) {
       state.picketDate=d.toISOString().slice(0,10);
     }
     const daily=await api('/picket-attendance?date='+state.picketDate);
+    if(version!==paintVersion)return;
     state.dutyDraft=daily.draft;
     items=daily.roster;photos=daily.photos;
     if(state.session.user.owner_demo){
@@ -163,11 +190,10 @@ async function paint({replace=false,append=false,direction=null}={}) {
   if(page==='dokumentasi'||(page==='admin'&&tab==='queue')) {
     const cursor=append&&state.photos.length?'&before='+state.photos.at(-1).id:'';
     const key=page==='admin'?'queueDate':'galleryDate';
-    if(!state[key]&&!state.session.user.owner_demo){
-      const dates=await api('/report-dates?'+(page==='admin'?'pending=true':'kind=dokumentasi'));
-      state[key]=dates[0]||overview.today;
-    }
-    photos=await api(reportUrl(page)+cursor+(state[key]?'&date='+state[key]:''));
+    const latest=!state[key]&&!state.session.user.owner_demo;
+    photos=await api(reportUrl(page)+cursor+(latest?'&latest=true':state[key]?'&date='+state[key]:''));
+    if(version!==paintVersion)return;
+    if(latest)state[key]=photos[0]?.date||overview.today;
     canLoadMore=photos.length===24;
     if(append) photos=[...state.photos,...photos];
     if(page==='dokumentasi') output=gallery(photos,admin,state.galleryDate||overview.today);
@@ -188,6 +214,7 @@ async function paint({replace=false,append=false,direction=null}={}) {
     state.photos=photos||[];
     if(replace||!$('#main',root)||!$('.layout',root)) root.innerHTML=shell(state.session.user,state.session.demo,page);
     if(direction) updateNavigation(page);
+    $('#main').removeAttribute('aria-busy');
     $('#main').innerHTML=output;
     startBackgroundVideo();
     if(direction){window.scrollTo(0,0);$('#main').focus({preventScroll:true});}
@@ -214,6 +241,7 @@ async function navigate(first=false) {
   state.page=next;
   try {
     if(!first && $('#main')){
+      $('#main').removeAttribute('aria-busy');
       updateNavigation(next);
       $('#main').innerHTML='<header class="page-head"><h1>'+h(pages.find(([key])=>key===next)[1])+'</h1></header><p class="route-progress" role="status">Memuat data…</p>';
       window.scrollTo(0,0);
@@ -408,8 +436,8 @@ async function openAction(action,value) {
       persist('/picket-adjustments/'+value,'DELETE',()=>null),'Batalkan perubahan');
   }
   if(action==='attendance') {
-    const members=await api('/admin/members');
     const record=state.items.find(x=>x.member_id===Number(value));
+    const members=record?null:await api('/admin/members');
     showDialog(record?'Koreksi kehadiran':'Catat kehadiran',(record?'<p class="selected-person"><strong>'+h(record.full_name)+'</strong><br>'+h(memberStudy(record))+'</p><input type="hidden" name="member_id" value="'+record.member_id+'">':field('Anggota',memberSelect(members)))+
       field('Tanggal','<input type="date" name="date" required '+(record?'readonly ':'')+'value="'+state.date+'">')+
       field('Status','<select name="status">'+['present','absent','excused','competition'].map((key,i)=>option(key,['Hadir','Tidak hadir','Izin','Lomba / Dispensasi'][i],key===record?.status)).join('')+'</select>')+
@@ -525,6 +553,7 @@ root.addEventListener('submit',async event=>{
   finally {submit.disabled=false;submit.textContent=originalLabel;form.removeAttribute('aria-busy');}
 });
 async function getSession(boot=false) {
+  invalidateLists();
   state.session=await api('/session');
   if(!state.session.user) {state.page='';renderAccount('signin');return;}
   const lock=state.session.user.lock;
@@ -561,6 +590,26 @@ document.addEventListener('click',async event=>{
   const button=event.target.closest('[data-action]');
   if(!button||busy) return;
   const [action,value]=button.dataset.action.split(':');
+  if(['day','adminTab','picketDate'].includes(action)){
+    if(action==='adminTab'&&state.page!=='admin'){state.tab=value;location.hash='/admin';return;}
+    const key=action==='adminTab'?'tab':action;
+    const previous=state[key];
+    state[key]=key==='day'?Number(value):value;
+    const main=$('#main');
+    main.setAttribute('aria-busy','true');
+    button.setAttribute('aria-busy','true');
+    button.style.opacity='.6';
+    const expected=paintVersion+1;
+    try{await paint();}
+    catch(error){if(expected===paintVersion){state[key]=previous;notice(error.message,true);}}
+    finally{
+      button.removeAttribute('aria-busy');
+      button.style.opacity='';
+      if(expected===paintVersion)main.removeAttribute('aria-busy');
+    }
+    return;
+  }
+  if($('#main')?.hasAttribute('aria-busy')&&button.closest('#main'))return;
   try {
     if(action==='check-lock')return await getSession(true);
     if(action==='authMode') {renderAccount(value);$('#account-form input').focus();return;}
@@ -609,15 +658,11 @@ document.addEventListener('click',async event=>{
       history.replaceState(null,'',location.pathname+'#/beranda');
       return await getSession();
     }
-    if(action==='picketDate'){state.picketDate=value;return await paint();}
-    if(action==='day') {state.day=Number(value);return await paint();}
-    if(action==='adminTab') {
-      state.tab=value;
-      if(state.page!=='admin') {location.hash='/admin';return;}
-      return await paint();
-    }
     if(action==='more') return await paint({append:true});
-    await openAction(action,value);
+    button.setAttribute('aria-busy','true');
+    button.style.opacity='.65';
+    try{await openAction(action,value);}
+    finally{button.removeAttribute('aria-busy');button.style.opacity='';}
   } catch(error) {notice(error.message,true);}
   finally {busy=false;}
 });
@@ -687,7 +732,7 @@ $('.skip').addEventListener('click',event=>{
 window.addEventListener('hashchange',()=>navigate());
 let fetchingMembers=false;
 function viewingMembers(){
-  return state.session?.user?.role==='admin' && state.page==='admin' && state.tab==='members' && !document.hidden && !dialog.open && !busy;
+  return !document.querySelector('#main[aria-busy=true]') && state.session?.user?.role==='admin' && state.page==='admin' && state.tab==='members' && !document.hidden && !dialog.open && !busy;
 }
 async function refreshMembers(){
   if(!viewingMembers()||fetchingMembers)return;
@@ -700,10 +745,10 @@ async function refreshMembers(){
     $('#main').innerHTML=adminPanel('members',members,state.session.user);
   }finally{fetchingMembers=false;}
 }
-document.addEventListener('visibilitychange',()=>refreshMembers().catch(()=>{}));
+document.addEventListener('visibilitychange',()=>{invalidateLists();refreshMembers().catch(()=>{});});
 let polling=false;
 setInterval(async()=>{
-  if(polling||!state.session?.user||document.hidden||busy) return;
+  if(polling||document.querySelector('#main[aria-busy=true]')||!state.session?.user||document.hidden||busy) return;
   polling=true;
   const version=paintVersion;
   try {
