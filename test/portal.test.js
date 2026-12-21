@@ -260,6 +260,11 @@ test('Alur admin, pelihat, foto, dan sinkronisasi ESP32S',async t=>{
   const renamedLogin={username:'uji.member',password:'member-test-reset'};
   const duplicate=await call('/auth/signup',{method:'POST',body:{...renamedLogin,name:fields.full_name}});
   assert.equal(duplicate.status,201);
+  assert.equal((await call('/admin/users',{method:'POST',cookie:admin,body:{username:renamedLogin.username,role:'viewer'}})).status,201);
+  const previousProfile=await call('/admin/members',{method:'POST',cookie:admin,body:{...fields,existing_username:renamedLogin.username}});
+  assert.equal(previousProfile.status,201);
+  assert.equal((await call(memberAccount,{method:'PATCH',cookie:admin,body:{...renamedLogin,archive_duplicate:true}})).status,409);
+  assert.equal((await call('/admin/members/'+previousProfile.result.id,{method:'DELETE',cookie:admin})).status,204);
   assert.equal((await call(memberAccount,{method:'PATCH',cookie:generated.cookie,body:renamedLogin})).status,403);
   assert.equal((await call(memberAccount,{method:'PATCH',cookie:admin,body:renamedLogin})).status,409);
   assert.equal((await call(memberAccount,{method:'PATCH',cookie:admin,body:{...renamedLogin,archive_duplicate:true}})).status,204);

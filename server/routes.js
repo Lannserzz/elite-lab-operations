@@ -404,10 +404,14 @@ export function registerRoutes(app,db,cfg) {
       const duplicate=accounts.find(u=>u.username===username&&u.id!==account.id);
       if(duplicate){
         const sameName=(value)=>value.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]/gu,'');
-        const linked=await first(tx,'SELECT 1 FROM members WHERE user_id=$1 UNION ALL SELECT 1 FROM picket_accounts WHERE user_id=$1 LIMIT 1',duplicate.id);
-        if(!archive_duplicate||duplicate.role!=='viewer'||duplicate.owner_demo||linked||sameName(duplicate.name)!==sameName(member.full_name)){
-          throw fail(409,'Username sudah dipakai akun lain.');
+        if(!archive_duplicate)throw fail(409,'Username sudah dipakai akun lain.');
+        if(duplicate.role!=='viewer'||duplicate.owner_demo||sameName(duplicate.name)!==sameName(member.full_name)){
+          throw fail(409,'Akun pemilik username ini bukan akun pengunjung dengan nama anggota yang sama.');
         }
+        const linked=await first(tx,`SELECT 1 FROM members WHERE user_id=$1 AND is_active
+          UNION ALL SELECT 1 FROM picket_accounts p JOIN members m ON m.id=p.member_id
+          WHERE p.user_id=$1 AND m.is_active LIMIT 1`,duplicate.id);
+        if(linked)throw fail(409,'Username sudah tertaut pada anggota aktif lain.');
         await rows(tx,`UPDATE users SET username=$2,status='inactive',recovery_hash=NULL,recovery_expires=NULL WHERE id=$1`,
           duplicate.id,'arsip.'+randomUUID().replaceAll('-',''));
         await rows(tx,'DELETE FROM sessions WHERE user_id=$1',duplicate.id);
