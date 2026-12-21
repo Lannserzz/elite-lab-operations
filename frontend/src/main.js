@@ -371,6 +371,18 @@ async function openAction(action,value) {
       persist('/admin/members/'+item.id+'/account','POST',v=>({username:v.username,password:v.password||undefined})),'Buat akun');
     return;
   }
+  if(action==='editWebAccount'&&item?.username&&isAdmin()){
+    const names=item.full_name.toLowerCase().trim().split(/\s+/);
+    const preferred=(names[0]==='muhammad'?names[1]:names[0])?.replace(/[^a-z0-9._-]/g,'');
+    const suggested=preferred?.length>=3?preferred:item.username;
+    showDialog('Ubah akun web '+item.full_name,
+      field('Username','<input name="username" required minlength="3" maxlength="40" autocomplete="off" value="'+h(suggested)+'">')+
+      field('Kata sandi baru','<input name="password" type="password" autocomplete="new-password" minlength="8" maxlength="128" required>')+
+      '<label><input type="checkbox" name="archive_duplicate"> Arsipkan akun pengunjung dengan nama yang sama jika username sudah dipakai</label>'+
+      '<p class="hint">Perubahan ini mengakhiri sesi akun yang terdampak. Profil dan slot fingerprint tetap sama.</p>',
+      persist('/admin/members/'+item.id+'/account','PATCH',v=>({username:v.username,password:v.password,archive_duplicate:v.archive_duplicate==='on'})),'Simpan');
+    return;
+  }
   if(action==='changePassword'){
     showDialog('Ubah kata sandi',field('Kata sandi saat ini','<input required type="password" autocomplete="current-password" name="current_password">')+field('Kata sandi baru','<input required minlength="8" maxlength="128" type="password" autocomplete="new-password" name="password">'),persist('/auth/change-password','POST',v=>v));
     return;

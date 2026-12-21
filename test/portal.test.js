@@ -256,6 +256,19 @@ test('Alur admin, pelihat, foto, dan sinkronisasi ESP32S',async t=>{
   assert.equal((await changeRole(admin,'viewer')).status,204);
   assert.equal((await call('/admin/users',{cookie:generated.cookie})).status,403);
   assert.equal((await call('/auth/signin',{method:'POST',body:{username:'anggota.uji',password:'anggota-pass'}})).status,401);
+  const memberAccount='/admin/members/'+memberId+'/account';
+  const renamedLogin={username:'uji.member',password:'member-test-reset'};
+  const duplicate=await call('/auth/signup',{method:'POST',body:{...renamedLogin,name:fields.full_name}});
+  assert.equal(duplicate.status,201);
+  assert.equal((await call(memberAccount,{method:'PATCH',cookie:generated.cookie,body:renamedLogin})).status,403);
+  assert.equal((await call(memberAccount,{method:'PATCH',cookie:admin,body:renamedLogin})).status,409);
+  assert.equal((await call(memberAccount,{method:'PATCH',cookie:admin,body:{...renamedLogin,archive_duplicate:true}})).status,204);
+  assert.equal((await call('/auth/signin',{method:'POST',body:{username:member.result.username,password:member.result.password}})).status,401);
+  assert.equal((await call('/attendance?date=2026-11-21',{cookie:generated.cookie})).status,401);
+  const updatedLogin=await call('/auth/signin',{method:'POST',body:renamedLogin});
+  assert.equal(updatedLogin.status,200);
+  assert.equal((await call('/session',{cookie:updatedLogin.cookie})).result.user.member_id,memberId);
+  assert.equal((await call('/admin/members',{cookie:admin})).result.find(m=>m.id===memberId).fingerprint_id,99);
   assert.equal((await call('/admin/members/'+memberId,{method:'DELETE',cookie:admin})).status,204);
   const unlinked=(await call('/admin/members',{cookie:admin})).result.find(m=>!m.user_id&&!m.picket_username);
   const accountPath='/admin/members/'+unlinked.id+'/account';
@@ -372,7 +385,6 @@ test('Alur admin, pelihat, foto, dan sinkronisasi ESP32S',async t=>{
   t.mock.timers.setTime(Date.parse('2026-12-05T03:00:00Z'));
   assert.equal((await heartbeat()).result.scan_enabled,false);
   assert.equal((await scan({body:{event_id:randomUUID(),session_id:reopened}})).status,403);
-
 
 });
 

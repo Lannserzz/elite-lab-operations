@@ -387,6 +387,38 @@ export function registerRoutes(app,db,cfg) {
     });
     res.status(201).json(result);
   });
+  app.patch('/api/admin/members/:id/account',admin,async(req,res)=>{
+    const memberId=id.parse(req.params.id);
+    const {username,password,archive_duplicate}=z.object({
+      username:usernameField,password:z.string().min(8).max(128),archive_duplicate:z.boolean().default(false),
+    }).parse(req.body);
+    if(req.user.owner_demo)throw fail(403,'Gunakan akun admin asli.');
+    if(username===cfg.adminUsername||username===cfg.demoUsername)throw fail(409,'Username ini dicadangkan.');
+    const hash=await passwordHash(password);
+    await db.transaction(async tx=>{
+      const member=await first(tx,'SELECT id,full_name,user_id FROM members WHERE id=$1 AND is_active FOR UPDATE',memberId);
+      if(!member?.user_id)throw fail(404,'Akun web anggota tidak ditemukan.');
+      const accounts=await rows(tx,'SELECT id,username,name,role,status,owner_demo FROM users WHERE id=$1 OR username=$2 ORDER BY id FOR UPDATE',member.user_id,username);
+      const account=accounts.find(u=>u.id===member.user_id);
+      if(account?.role!=='viewer'||account.owner_demo||account.status!=='active')throw fail(409,'Akun ini tidak bisa diubah melalui daftar anggota.');
+      const duplicate=accounts.find(u=>u.username===username&&u.id!==account.id);
+      if(duplicate){
+        const sameName=(value)=>value.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]/gu,'');
+        const linked=await first(tx,'SELECT 1 FROM members WHERE user_id=$1 UNION ALL SELECT 1 FROM picket_accounts WHERE user_id=$1 LIMIT 1',duplicate.id);
+        if(!archive_duplicate||duplicate.role!=='viewer'||duplicate.owner_demo||linked||sameName(duplicate.name)!==sameName(member.full_name)){
+          throw fail(409,'Username sudah dipakai akun lain.');
+        }
+        await rows(tx,`UPDATE users SET username=$2,status='inactive',recovery_hash=NULL,recovery_expires=NULL WHERE id=$1`,
+          duplicate.id,'arsip.'+randomUUID().replaceAll('-',''));
+        await rows(tx,'DELETE FROM sessions WHERE user_id=$1',duplicate.id);
+        await recordAdminChange(tx,req.user,'access_revoked',duplicate.id,'Akun ganda diarsipkan · '+username);
+      }
+      await rows(tx,'UPDATE users SET username=$2,password_hash=$3,recovery_hash=NULL,recovery_expires=NULL WHERE id=$1',account.id,username,hash);
+      await rows(tx,'DELETE FROM sessions WHERE user_id=$1',account.id);
+      await recordAdminChange(tx,req.user,'access_granted',account.id,'Username diubah · '+account.username+' → '+username);
+    });
+    res.sendStatus(204);
+  });
   app.patch('/api/admin/members/:id',admin,async(req,res)=>{
     const item=memberFields.parse(req.body);
     await db.transaction(async tx=>{
