@@ -22,13 +22,13 @@ test('Alur admin, pelihat, foto, dan sinkronisasi ESP32S',async t=>{
       ...(body&&!multipart?{'Content-Type':'application/json'}:{}),...headers,
     },body:body?(multipart?body:JSON.stringify(body)):undefined});
     const result=response.headers.get('content-type')?.includes('json')?await response.json():await response.arrayBuffer();
-    return {status:response.status,result,sessionDays:response.headers.getSetCookie().some(value=>value.startsWith('elite_session=') && value.includes('Max-Age=172800')),cookie:response.headers.getSetCookie().find(value=>value.startsWith('elite_session=')&&!value.startsWith('elite_session=;'))?.split(';')[0]};
+    return {status:response.status,result,hasPersistentSession:response.headers.getSetCookie().some(value=>value.startsWith('elite_session=') && value.includes('Max-Age=31536000')),cookie:response.headers.getSetCookie().find(value=>value.startsWith('elite_session=')&&!value.startsWith('elite_session=;'))?.split(';')[0]};
   }
   const login=(role)=>call('/auth/signin',{method:'POST',body:{username:role,password:'local-'+role+'-test'}});
   assert.equal((await call('/overview')).status,401);
   assert.equal((await call('/auth/demo',{method:'POST',body:{role:'admin'},headers:{Origin:'https://example.org'}})).status,403);
   const adminLogin=await login('admin');
-  assert.ok(adminLogin.sessionDays);
+  assert.ok(adminLogin.hasPersistentSession);
   const {cookie:admin}=adminLogin,{cookie:viewer}=await login('viewer');
   const {result:{today,summary}}=await call('/overview',{cookie:admin});
   assert.equal(summary.present,18);
@@ -288,7 +288,7 @@ test('Alur admin, pelihat, foto, dan sinkronisasi ESP32S',async t=>{
   assert.equal((await call('/auth/signin',{method:'POST',body:reset})).status,200);
   const demoLogin=await call('/auth/signin',{method:'POST',body:{username:'demo',password:'demo-only-pass'}});
   assert.ok(demoLogin.cookie);
-  assert.ok(demoLogin.sessionDays);
+  assert.ok(demoLogin.hasPersistentSession);
   assert.equal((await call('/overview',{cookie:demoLogin.cookie})).result.summary.members,1);
   assert.equal((await call('/admin/users',{cookie:demoLogin.cookie})).status,403);
   const switchDemo=(role,cookie)=>call('/demo/role/'+role,{method:'POST',cookie});

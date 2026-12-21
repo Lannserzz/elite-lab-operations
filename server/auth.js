@@ -1,4 +1,4 @@
-import { SESSION_HOURS, SESSION_MS } from './session-duration.js';
+import { SESSION_HOURS, SESSION_MS, SESSION_RENEW_BELOW_HOURS } from './session-duration.js';
 import { createHash, randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
 import { promisify } from 'node:util';
 import { z } from 'zod';
@@ -32,13 +32,15 @@ export function authentication(app,db,cfg) {
     if (raw) await rows(db,'DELETE FROM sessions WHERE token_hash=$1',digest(raw));
     res.clearCookie('elite_session',options);
   }
-  async function current(req) {
+  async function current(req,res) {
     const raw = cookie(req,'elite_session');
     if (!raw) return null;
-    const user=await first(db,`SELECT u.id,u.username,u.name,u.owner_demo,(u.role='admin' AND NOT u.owner_demo AND u.username=$2) AS super_admin,
+    const tokenHash=digest(raw);
+    const user=await first(db,`SELECT s.expires_at < now() + $3::int * interval '1 hour' AS should_renew,
+      u.id,u.username,u.name,u.owner_demo,(u.role='admin' AND NOT u.owner_demo AND u.username=$2) AS super_admin,
       (SELECT m.id FROM members m LEFT JOIN picket_accounts pa ON pa.member_id=m.id WHERE m.is_active AND (m.user_id=u.id OR pa.user_id=u.id) ORDER BY (pa.user_id=u.id) DESC NULLS LAST LIMIT 1) AS member_id,CASE WHEN u.owner_demo THEN coalesce(s.view_role,u.role) ELSE u.role END AS role
       FROM sessions s JOIN users u ON u.id=s.user_id
-      WHERE s.token_hash=$1 AND s.expires_at > now() AND u.status='active'`,digest(raw),cfg.adminUsername) ?? null;
+      WHERE s.token_hash=$1 AND s.expires_at > now() AND u.status='active'`,tokenHash,cfg.adminUsername,SESSION_RENEW_BELOW_HOURS) ?? null;
     if(user?.member_id && !user.super_admin && !user.owner_demo){
       const lock=await first(db,`SELECT lock_reason,
         (SELECT count(*)::int FROM attendances WHERE member_id=m.id AND status='present'
@@ -46,6 +48,14 @@ export function authentication(app,db,cfg) {
         FROM members m WHERE id=$1 AND lock_reason IS NOT NULL`,user.member_id);
       if(lock)user.lock=lock;
     }
+    if(user?.should_renew && !user.lock && res){
+      const renewed=await first(db,`UPDATE sessions SET expires_at=now() + $2::int * interval '1 hour'
+        WHERE token_hash=$1 AND expires_at>now() AND expires_at<now() + $3::int * interval '1 hour'
+          AND EXISTS (SELECT 1 FROM users WHERE id=sessions.user_id AND status='active')
+        RETURNING token_hash`,tokenHash,SESSION_HOURS,SESSION_RENEW_BELOW_HOURS);
+      if(renewed)res.cookie('elite_session',raw,{...options,maxAge:SESSION_MS});
+    }
+    if(user)delete user.should_renew;
     return user;
   }
   app.post('/api/auth/change-password',async(req,res)=>{
@@ -63,7 +73,7 @@ export function authentication(app,db,cfg) {
     });
     res.json({recovery});
   });
-  app.get('/api/session',async(req,res)=>res.json({user:await current(req),demo:cfg.demo,device_id:cfg.device,approval:cfg.signupApproval}));
+  app.get('/api/session',async(req,res)=>res.json({user:await current(req,res),demo:cfg.demo,device_id:cfg.device,approval:cfg.signupApproval}));
   app.post('/api/auth/logout',async(req,res)=>{await dropSession(req,res);res.sendStatus(204);});
 
   const credentials=z.object({username:usernameField,password:z.string().min(1).max(128)});
@@ -115,7 +125,7 @@ export function authentication(app,db,cfg) {
     res.json({ok:true});
   });
   return async (req,res,next)=>{
-    req.user=await current(req);
+    req.user=await current(req,res);
     if (!req.user) throw fail(401,'Silakan masuk terlebih dahulu.');
     if(req.user.lock)return res.status(423).json({error:'Akun terkunci.',lock:req.user.lock});
     next();

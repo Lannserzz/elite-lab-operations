@@ -24,7 +24,7 @@ Pengujian integrasi mengecek tren absensi 14 hari, perlindungan riwayat admin, a
 
 Gunakan preset Next.js pada Vercel. Isi DATABASE_URL untuk PostgreSQL, BOOTSTRAP_ADMIN_USERNAME dan BOOTSTRAP_ADMIN_PASSWORD (8–128 karakter) untuk akses admin pertama, serta DEVICE_TOKEN yang sama dengan firmware. APP_URL dapat diisi untuk domain khusus. Tanpa override, produksi menggunakan VERCEL_PROJECT_PRODUCTION_URL. Simpan rahasia hanya di environment server.
 
-Admin awal masuk langsung dengan kredensial bootstrap. Anggota mendaftar dengan nama, username, kata sandi, kelas, dan jurusan. Admin memeriksa pemilik akun lalu mengaktifkan akses melalui Panel Admin. Setelah itu anggota dapat masuk. Kata sandi disimpan menggunakan scrypt dengan salt acak. Cookie sesi akun anggota dan demo berlaku 48 jam sejak masuk.
+Admin awal masuk langsung dengan kredensial bootstrap. Anggota mendaftar dengan nama, username, kata sandi, kelas, dan jurusan. Admin memeriksa pemilik akun lalu mengaktifkan akses melalui Panel Admin. Setelah itu anggota dapat masuk. Kata sandi disimpan menggunakan scrypt dengan salt acak. Sesi web dan aplikasi berlaku hingga 365 hari dan diperpanjang saat portal digunakan, paling cepat 30 hari setelah sesi dibuat atau terakhir diperpanjang. Keluar atau pencabutan akses membatalkan sesi sesuai tindakan akun.
 
 Setelah daftar, simpan kode pemulihan sekali pakai. Gunakan Masuk → Lupa kata sandi untuk mengganti sandi dan menutup sesi lama. Admin dapat membuat kode pengganti selama 15 menit melalui daftar akses setelah memeriksa identitas pemilik akun. Untuk akun demo pemilik, gunakan username terpisah serta kata sandi 8–128 karakter di environment Production Vercel, lalu redeploy.
 
