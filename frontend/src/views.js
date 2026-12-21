@@ -139,8 +139,11 @@ export function picket(state,items,isAdmin,canAdjust,swaps) {
   return heading('ELITE','Jadwal Piket','Pembagian petugas rutin setiap hari kerja.',
     '')+
   `<section class="panel"><div class="tabs" aria-label="Hari piket">${days.map((day,i)=>`<button data-action="day:${i+1}" aria-pressed="${state.day===i+1}">${day}</button>`).join('')}</div>
-    ${section('Petugas hari '+days[state.day-1],items.length+' anggota terjadwal',isAdmin?btn('Tambah petugas rutin','picket-add','outline','plus'):'')}
-    ${isAdmin&&items.length?'<ul class="roster editable">'+items.map(x=>`<li><span class="avatar">${h(initials(x.full_name))}</span><span><strong>${h(x.full_name)}</strong><small>${h(memberStudy(x))}</small></span>${btn('Hapus','picket-remove:'+x.id,'outline')}</li>`).join('')+'</ul>':roster(items)}</section>`+(swaps?swapPanel(swaps,isAdmin):'');
+    <div id="day-roster" aria-live="polite">${dayRoster(state.day,items,isAdmin)}</div></section>`+(swaps?swapPanel(swaps,isAdmin):'');
+}
+export function dayRoster(day,items,isAdmin){
+  return `${section('Petugas hari '+days[day-1],items.length+' anggota terjadwal',isAdmin?btn('Tambah petugas rutin','picket-add','outline','plus'):'')}
+    ${isAdmin&&items.length?'<ul class="roster editable">'+items.map(x=>`<li><span class="avatar">${h(initials(x.full_name))}</span><span><strong>${h(x.full_name)}</strong><small>${h(memberStudy(x))}</small></span>${btn('Hapus','picket-remove:'+x.id,'outline')}</li>`).join('')+'</ul>':roster(items)}`;
 }
 function swapPanel(swaps,admin,home=false){
   const labels={pending:'Menunggu teman',pending_admin:'Menunggu admin',approved:'Disetujui',rejected:'Ditolak'};

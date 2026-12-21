@@ -174,3 +174,19 @@ dialog::backdrop { background:#141518ad }
 @scope (html[data-motion="off"]) {
   *,*::before,*::after { scroll-behavior:auto!important; animation:none!important; transition:none!important; }
 }
+
+/* Member selection inside attendance and picket dialogs */
+#dialog .people { min-width:0; margin:0; padding:0; border:0; }
+.people legend { font-size:.9rem; font-weight:700; margin-bottom:8px; }
+#dialog .people input[type=search] { box-sizing:border-box; width:100%; font-size:16px; padding:11px 13px; border-radius:12px; }
+.people-list { margin:10px 0 6px; max-height:min(43dvh,380px); overflow:auto; overscroll-behavior:contain; border:1px solid #dae2dd; border-radius:12px; }
+#dialog .people-list label:not([hidden]) { display:grid; grid-template-columns:34px minmax(0,1fr) 20px; gap:10px; align-items:center; padding:12px; border-bottom:1px solid #e7ebe8; cursor:pointer; background:white; color:#192b24; }
+.people-list label[hidden] { display:none }
+#dialog .people-list label:has(:checked) { background:#e7f5ed; box-shadow:inset 3px 0 #237651; }
+.people-avatar { display:grid; place-items:center; width:34px; height:34px; background:#e8f0ec; color:#285c45; font-size:.76rem; border-radius:50%; }
+.people strong,.people small { display:block; overflow-wrap:anywhere; line-height:1.4; }
+.people strong { font-size:.93rem; }
+.people small { font-size:.78rem; font-weight:500; color:#51655d; margin-top:3px; }
+#dialog .people input[type=radio] { width:18px; height:18px; min-height:0; padding:0; margin:0; accent-color:#237651; }
+#dialog:has(.people) .dialog-actions { position:sticky; bottom:0; background:white; }
+#dialog:has(.people) button:disabled { opacity:.5; }

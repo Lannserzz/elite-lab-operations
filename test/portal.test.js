@@ -54,6 +54,10 @@ test('Alur admin, pelihat, foto, dan sinkronisasi ESP32S',async t=>{
   const evidence=new FormData();
   evidence.set('date','2026-11-27');
   const scheduled=(await call('/picket?day=5',{cookie:admin})).result;
+  const week=await call('/picket?day=week',{cookie:admin});
+  assert.equal(week.status,200);
+  assert.ok(week.result.every(row=>row.day_of_week>=1&&row.day_of_week<=5));
+  assert.deepEqual(week.result.filter(row=>row.day_of_week===5),scheduled);
   evidence.set('present_ids',String(scheduled[0].member_id));
   for(const key of ['before','after','group']) evidence.set(key,new Blob([png],{type:'image/png'}),key+'.png');
   const extraPng=await sharp({create:{width:32,height:24,channels:3,background:'#2266EE'}}).png().toBuffer();

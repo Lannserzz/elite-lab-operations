@@ -2,8 +2,8 @@ import {orderedMembers,orderResponse} from './member-order.js';
 import { runSerialEnrollment } from './serial-enrollment.js';
 import { attendanceCameraMarkup,bindAttendanceCamera } from './attendance-camera.js';
 import { api as request,compress } from './api.js';
-import { badge,btn,evidenceImages,evidenceViews,empty,formatDate,h,icon,roster,memberStudy } from './ui.js';
-import { adminPanel,attendance,attendanceTable,availablePages,dashboard,devicePanel,gallery,home,login,pages,picket,picketAttendance,picketRecap,saturdayScanPanel,shell } from './views.js';
+import { initials,badge,btn,evidenceImages,evidenceViews,empty,formatDate,h,icon,roster,memberStudy } from './ui.js';
+import { dayRoster,adminPanel,attendance,attendanceTable,availablePages,dashboard,devicePanel,gallery,home,login,pages,picket,picketAttendance,picketRecap,saturdayScanPanel,shell } from './views.js';
 import { commandLinks,recentActivity,trendChart } from './operations-view.js';
 
 import {demoMembers} from './demo-members.js';
@@ -126,13 +126,15 @@ async function paint({replace=false,append=false,direction=null}={}) {
   if(!state.session.user||state.session.user.lock) return;
   const version=++paintVersion, page=state.page, admin=isAdmin(), tab=state.tab;
   const operational=page==='dashboard';
+  const today=new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Jakarta'});
+  const needsOverview=operational||page==='beranda';
   const [overview,insights,queue]=await Promise.all([
-    state.overview?.today===new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Jakarta'})&&!operational?state.overview:api('/overview'),
+    needsOverview?(state.overview?.today===today&&!operational?state.overview:api('/overview')):{today},
     operational?api('/insights'):null,
     operational&&admin?api('/reports?pending=true'):[],
   ]);
   if(version!==paintVersion) return;
-  state.overview=overview;
+  if(needsOverview)state.overview=overview;
   state.insights=insights;
   const recentSaturday=new Date(overview.today+'T12:00:00Z');
   recentSaturday.setUTCDate(recentSaturday.getUTCDate()-(recentSaturday.getUTCDay()+1)%7);
@@ -165,10 +167,12 @@ async function paint({replace=false,append=false,direction=null}={}) {
     output=attendance(state,items,admin,photos);
   }
   if(page==='piket'){
-    const [members,swaps]=await Promise.all([api('/picket?day='+day),state.session.user.owner_demo?null:api('/picket-swaps')]);
+    if(admin&&!state.session.user.owner_demo)api('/admin/members').catch(()=>{});
+    const [week,swaps]=await Promise.all([api('/picket?day=week'),state.session.user.owner_demo?null:api('/picket-swaps')]);
     if(version!==paintVersion)return;
     state.swapKey=JSON.stringify(swaps);
-    items=members;
+    state.week=week;
+    items=week.filter(row=>!row.day_of_week||row.day_of_week===day);
     output=picket(state,items,admin,!state.session.user.owner_demo,swaps);
   }
   if(page==='absensipiket'){
@@ -262,6 +266,7 @@ function showDialog(title,body,handler=null,submit='Simpan') {
   dialog.innerHTML=`<div class="dialog-head"><h2 id="dialog-title">${h(title)}</h2><button type="button" class="icon-button" data-action="close" aria-label="Tutup">${icon('x')}</button></div>
    <form id="modal-form"><div class="dialog-content">${body}<p id="form-error" role="alert" class="error" hidden></p></div>
    ${handler?`<div class="dialog-actions">${btn('Batal','close','outline')}<button class="btn primary" type="submit">${h(submit)}</button></div>`:''}</form>`;
+  if(dialog.querySelector('.people'))dialog.querySelector('[type=submit]').disabled=true;
   if(!dialog.open) dialog.showModal();
 }
 function openCommand() {
@@ -270,8 +275,33 @@ function openCommand() {
 }
 const field=(label,control)=>'<label>'+label+control+'</label>';
 const option=(value,label,selected=false)=>'<option value="'+h(value)+'" '+(selected?'selected':'')+'>'+h(label)+'</option>';
-const memberSelect=(members,id)=>'<select name="member_id" required><option value="">Pilih anggota</option>'+members.filter(x=>x.is_active).map(m=>option(m.id,[m.full_name,m.division,m.class_name].filter(Boolean).join(' · '),m.id===id)).join('')+'</select>';
-const currentDate=()=>state.overview.today;
+function memberSelect(rows,partner=false){
+  const name=partner?'partner':'member_id';
+  const choices=orderedMembers(rows.filter(m=>partner||m.is_active));
+  return `<fieldset class="people"><legend>${partner?'Teman yang bertukar':'Pilih anggota'}</legend>
+    <input type="search" autocomplete="off" aria-label="Cari anggota" placeholder="Cari nama, jurusan, atau kelas">
+    <div class="people-list">${choices.map(m=>`<label>
+      <span class="people-avatar">${h(initials(m.full_name))}</span>
+      <span><strong>${h(m.full_name)}</strong><small>${h(m.division||'Tanpa jurusan')} · Kelas ${h(m.class_name)}</small></span>
+      <input type="radio" name="${name}" value="${partner?m.member_id:m.id}" required>
+    </label>`).join('')}</div>
+    <small role="status">${choices.length} anggota</small></fieldset>`;
+}
+dialog.addEventListener('input',event=>{
+  const picker=event.target.closest('.people');
+  if(!picker)return;
+  const query=picker.querySelector('input[type=search]').value.trim().toLowerCase();
+  let count=0;
+  for(const row of picker.querySelectorAll('label')){
+    row.hidden=!row.querySelector('span:nth-child(2)').textContent.toLowerCase().includes(query);
+    if(!row.hidden)count++;
+    else row.querySelector('input').checked=false;
+  }
+  const selected=picker.querySelector('input:checked');
+  picker.querySelector('[role=status]').textContent=selected?'Dipilih · '+selected.closest('label').querySelector('strong').textContent:count?count+' anggota':'Tidak ada anggota yang cocok';
+  dialog.querySelector('[type=submit]').disabled=!selected;
+});
+const currentDate=()=>new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Jakarta'});
 function persist(path,method,makeBody) {
   return async values=>api(path,method,makeBody(values));
 }
@@ -415,11 +445,11 @@ async function openAction(action,value) {
     '<p>Petugas: '+h(item.full_name)+'</p>'+field('Username akun aktif','<input name="username" value="'+h(item.picket_username||'')+'">')+'<p class="hint">Akun ini akan memakai jadwal petugas tersebut. Kosongkan untuk melepas tautan.</p>',
     persist('/admin/members/'+item.id+'/picket-account','PUT',x=>({username:x.username})));
   if(action==='swap-request'){
-    const lists=await Promise.all([1,2,3,4,5].map(day=>api('/picket?day='+day)));
-    const members=orderedMembers([...new Map(lists.flat().map(m=>[m.member_id,m])).values()]);
+    const week=await api('/picket?day=week');
+    const members=orderedMembers([...new Map(week.filter(m=>m.member_id!==state.session.user.member_id).map(m=>[m.member_id,m])).values()]);
     const dateInput=name=>'<input required type="date" min="'+h(currentDate())+'" name="'+name+'">';
     showDialog('Ajukan pertukaran piket',field('Tanggal jadwalmu',dateInput('own_date'))+
-      field('Teman yang bertukar','<select name="partner" required><option value="">Pilih petugas</option>'+members.map(m=>option(m.member_id,[m.full_name,m.division,m.class_name].filter(Boolean).join(' · '))).join('')+'</select>')+
+      memberSelect(members,true)+
       field('Tanggal jadwal teman',dateInput('partner_date')),persist('/picket-swaps','POST',x=>({...x,partner:Number(x.partner)})),'Kirim permintaan');
   }
   if(['swap-approve','swap-reject','review-approve','review-reject'].includes(action)){
@@ -429,7 +459,7 @@ async function openAction(action,value) {
   }
   if(action==='picket-add') {
     const members=await api('/admin/members'),day=state.day;
-    showDialog('Tambah petugas piket',field('Anggota',memberSelect(members)),persist('/picket','POST',x=>({day,member_id:Number(x.member_id)})));
+    showDialog('Tambah petugas piket',memberSelect(members),persist('/picket','POST',x=>({day,member_id:Number(x.member_id)})));
   }
   if(action==='picket-adjustment-remove' && /^\d+$/.test(value)) {
     showDialog('Batalkan perubahan jadwal','<p>Kembalikan jadwal untuk tanggal yang terkait?</p>',
@@ -438,7 +468,7 @@ async function openAction(action,value) {
   if(action==='attendance') {
     const record=state.items.find(x=>x.member_id===Number(value));
     const members=record?null:await api('/admin/members');
-    showDialog(record?'Koreksi kehadiran':'Catat kehadiran',(record?'<p class="selected-person"><strong>'+h(record.full_name)+'</strong><br>'+h(memberStudy(record))+'</p><input type="hidden" name="member_id" value="'+record.member_id+'">':field('Anggota',memberSelect(members)))+
+    showDialog(record?'Koreksi kehadiran':'Catat kehadiran',(record?'<p class="selected-person"><strong>'+h(record.full_name)+'</strong><br>'+h(memberStudy(record))+'</p><input type="hidden" name="member_id" value="'+record.member_id+'">':memberSelect(members))+
       field('Tanggal','<input type="date" name="date" required '+(record?'readonly ':'')+'value="'+state.date+'">')+
       field('Status','<select name="status">'+['present','absent','excused','competition'].map((key,i)=>option(key,['Hadir','Tidak hadir','Izin','Lomba / Dispensasi'][i],key===record?.status)).join('')+'</select>')+
       '<div class="form-row">'+field('Jam masuk','<input type="time" name="check_in_time" value="'+(record?.check_in_time?.slice(0,5)||'')+'">')+
@@ -554,6 +584,7 @@ root.addEventListener('submit',async event=>{
 });
 async function getSession(boot=false) {
   invalidateLists();
+  state.week=null;
   state.session=await api('/session');
   if(!state.session.user) {state.page='';renderAccount('signin');return;}
   const lock=state.session.user.lock;
@@ -590,11 +621,21 @@ document.addEventListener('click',async event=>{
   const button=event.target.closest('[data-action]');
   if(!button||busy) return;
   const [action,value]=button.dataset.action.split(':');
-  if(['day','adminTab','picketDate'].includes(action)){
+  if(action==='day'&&state.page==='piket'){
+    const day=Number(value);
+    if(!state.week||day===state.day)return;
+    ++paintVersion;
+    state.day=day;
+    state.items=state.week.filter(row=>!row.day_of_week||row.day_of_week===day);
+    for(const tab of button.parentElement.querySelectorAll('button'))tab.setAttribute('aria-pressed',String(tab===button));
+    $('#day-roster').innerHTML=dayRoster(day,state.items,isAdmin());
+    return;
+  }
+  if(['adminTab','picketDate'].includes(action)){
     if(action==='adminTab'&&state.page!=='admin'){state.tab=value;location.hash='/admin';return;}
     const key=action==='adminTab'?'tab':action;
     const previous=state[key];
-    state[key]=key==='day'?Number(value):value;
+    state[key]=value;
     const main=$('#main');
     main.setAttribute('aria-busy','true');
     button.setAttribute('aria-busy','true');
@@ -760,8 +801,8 @@ setInterval(async()=>{
     }
     if(dialog.open||busy)return;
     if(state.page==='piket'&&!state.session.user.owner_demo){
-      const swaps=await api('/picket-swaps');
-      if(version===paintVersion&&!busy&&!dialog.open&&JSON.stringify(swaps)!==state.swapKey)await paint();
+      const [week,swaps]=await Promise.all([api('/picket?day=week'),api('/picket-swaps')]);
+      if(version===paintVersion&&!busy&&!dialog.open&&(JSON.stringify(swaps)!==state.swapKey||JSON.stringify(week)!==JSON.stringify(state.week)))await paint();
       return;
     }
     if(state.page==='admin'&&state.tab==='members'){await refreshMembers();return;}

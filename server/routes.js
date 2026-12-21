@@ -23,8 +23,8 @@ const slot=z.number().int().min(1).max(65535).nullable();
 const memberFields=z.object({fingerprint_id:slot.optional(),full_name:z.string().trim().min(2).max(120),class_name:z.string().trim().min(1).max(50),division});
 const attendanceQuery=`SELECT a.id,a.member_id,a.date::text,a.check_in_time,a.check_out_time,a.method,a.status,a.notes,
   m.full_name,m.class_name,m.division FROM attendances a JOIN members m ON m.id=a.member_id WHERE a.date=$1 ORDER BY lower(m.division),lower(m.class_name),lower(m.full_name),m.id`;
-const picketQuery=`SELECT p.id,m.id AS member_id,m.full_name,m.class_name,m.division FROM picket_schedules p
-  JOIN members m ON m.id=p.member_id WHERE p.day_of_week BETWEEN 1 AND 5 AND p.day_of_week=$1 AND m.is_active ORDER BY lower(m.division),lower(m.class_name),lower(m.full_name),m.id`;
+const picketQuery=`SELECT p.id,p.day_of_week,m.id AS member_id,m.full_name,m.class_name,m.division FROM picket_schedules p
+  JOIN members m ON m.id=p.member_id WHERE p.day_of_week BETWEEN 1 AND 5 AND ($1::int IS NULL OR p.day_of_week=$1) AND m.is_active ORDER BY lower(m.division),lower(m.class_name),lower(m.full_name),m.id`;
 const capturedQuery=`SELECT a.*,adjustment.id IS NOT NULL AS temporary FROM picket_attendance a
   LEFT JOIN picket_adjustments adjustment ON adjustment.member_id=a.member_id AND adjustment.to_date=a.date
   WHERE a.date=$1 ORDER BY lower(a.division),lower(a.class_name),lower(a.full_name),a.member_id`;
@@ -156,7 +156,7 @@ export function registerRoutes(app,db,cfg) {
     });
     res.json({ok:true});
   });
-  app.get('/api/picket',async(req,res)=>res.json(await rows(db,picketQuery,z.coerce.number().int().min(1).max(5).parse(req.query.day))));
+  app.get('/api/picket',async(req,res)=>res.json(await rows(db,picketQuery,req.query.day==='week'?null:z.coerce.number().int().min(1).max(5).parse(req.query.day))));
   app.post('/api/picket',admin,async(req,res)=>{
     const item=z.object({day:z.number().int().min(1).max(5),member_id:id}).parse(req.body);
     const result=await first(db,`INSERT INTO picket_schedules(day_of_week,member_id)
