@@ -31,10 +31,10 @@ const capturedQuery=`SELECT a.*,adjustment.id IS NOT NULL AS temporary FROM pick
 // Daftar petugas satu tanggal. Setelah ada laporan foto daftar dibekukan (salinan saat laporan). Sebelum itu, baris hasil scan
 // digabung dengan jadwal sehingga petugas yang belum scan tampil sebagai belum tercatat, bukan tidak hadir.
 async function picketRoster(q,day){
-  const captured=await rows(q,capturedQuery,day);
+  const [captured,scheduled]=await Promise.all([rows(q,capturedQuery,day),datedPicket(q,day)]);
 
   const seen=new Set(captured.map(item=>item.member_id));
-  const planned=(await datedPicket(q,day)).filter(item=>!seen.has(item.member_id));
+  const planned=scheduled.filter(item=>!seen.has(item.member_id));
   const key=item=>[item.division,item.class_name,item.full_name].join('\u0000').toLowerCase();
   return [...captured,...planned].sort((x,y)=>key(x).localeCompare(key(y))||x.member_id-y.member_id);
 }
@@ -238,12 +238,14 @@ export function registerRoutes(app,db,cfg) {
   app.get('/api/picket-attendance',async(req,res)=>{
     const day=date.parse(req.query.date);
     if(weekday(day)<1||weekday(day)>5)throw fail(400,'Pilih hari kerja.');
-    const roster=await picketRoster(db,day);
-    const photos=await rows(db,reportQuery+" WHERE kind='piket' AND date=$1 AND ($2 OR submitted_by_username=$3) ORDER BY id DESC",day,req.user.role==='admin',req.user.username);
-    const adjustments=await rows(db,`SELECT a.id,a.swap_id,a.from_date::text,a.to_date::text,m.full_name,m.division,m.class_name
+    const [roster,photos,adjustments,member]=await Promise.all([
+      picketRoster(db,day),
+      rows(db,reportQuery+" WHERE kind='piket' AND date=$1 AND ($2 OR submitted_by_username=$3) ORDER BY id DESC",day,req.user.role==='admin',req.user.username),
+      rows(db,`SELECT a.id,a.swap_id,a.from_date::text,a.to_date::text,m.full_name,m.division,m.class_name
       FROM picket_adjustments a JOIN members m ON m.id=a.member_id
-      WHERE a.from_date=$1 OR a.to_date=$1 ORDER BY lower(m.full_name),a.id`,day);
-    const member=await dutyMember(db,req.user);
+      WHERE a.from_date=$1 OR a.to_date=$1 ORDER BY lower(m.full_name),a.id`,day),
+      dutyMember(db,req.user)
+    ]);
     const mine=roster.find(row=>row.member_id===member?.id);
     const draft=member&&await first(db,'SELECT 1 FROM duty_evidence_drafts WHERE member_id=$1 AND date=$2',member.id,day);
     const can_upload=day===localDate().date && mine?.method==='fingerprint' && !mine.report_id;

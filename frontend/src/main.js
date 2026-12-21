@@ -29,7 +29,7 @@ async function api(path,method='GET',body){
     try{return await readApi(path,method,body);}
     finally{invalidateLists();}
   }
-  const cacheable=/^\/(admin\/(members|users)|picket|picket-swaps|picket-attendance|attendance|attendance-policy|reports)(?:\?|$)/.test(path);
+  const cacheable=/^\/(admin\/(members|users|audit)|picket|picket-swaps|picket-attendance|attendance|attendance-policy|reports)(?:\?|$)/.test(path);
   if(!cacheable||state.session?.user?.owner_demo)return readApi(path,method,body);
   const now=Date.now();
   for(const [key,item] of listsCache)if(item.until<=now)listsCache.delete(key);
@@ -128,10 +128,11 @@ async function paint({replace=false,append=false,direction=null}={}) {
   const operational=page==='dashboard';
   const today=new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Jakarta'});
   const needsOverview=operational||page==='beranda';
-  const [overview,insights,queue]=await Promise.all([
+  const [overview,insights,queue,homeSwaps]=await Promise.all([
     needsOverview?(state.overview?.today===today&&!operational?state.overview:api('/overview')):{today},
     operational?api('/insights'):null,
     operational&&admin?api('/reports?pending=true'):[],
+    page==='beranda'&&state.session.user.member_id?api('/picket-swaps'):null,
   ]);
   if(version!==paintVersion) return;
   if(needsOverview)state.overview=overview;
@@ -144,7 +145,7 @@ async function paint({replace=false,append=false,direction=null}={}) {
   const day=state.day;
   let output,items,photos,canLoadMore;
   if(page==='beranda'){
-    const swaps=state.session.user.member_id?await api('/picket-swaps'):null;
+    const swaps=homeSwaps;
     if(version!==paintVersion)return;
     state.homeKey=JSON.stringify([overview.today,overview.picket,swaps]);
     output=home(overview,admin,state.session.user,swaps);
@@ -197,7 +198,12 @@ async function paint({replace=false,append=false,direction=null}={}) {
     const latest=!state[key]&&!state.session.user.owner_demo;
     photos=await api(reportUrl(page)+cursor+(latest?'&latest=true':state[key]?'&date='+state[key]:''));
     if(version!==paintVersion)return;
-    if(latest)state[key]=photos[0]?.date||overview.today;
+    if(latest){
+      state[key]=photos[0]?.date||overview.today;
+      // Reuse the first page under its resolved date.
+      const entry=listsCache.get(reportUrl(page)+'&latest=true');
+      if(entry)listsCache.set(reportUrl(page)+'&date='+state[key],entry);
+    }
     canLoadMore=photos.length===24;
     if(append) photos=[...state.photos,...photos];
     if(page==='dokumentasi') output=gallery(photos,admin,state.galleryDate||overview.today);
@@ -205,15 +211,17 @@ async function paint({replace=false,append=false,direction=null}={}) {
   }
   if(page==='admin'&&tab!=='queue') {
     items=await api('/admin/'+tab+(tab==='audit'&&state.auditDate?'?date='+state.auditDate:''));
+    if(version!==paintVersion)return;
     if(tab==='audit'&&!state.auditDate){
       state.auditDate=items.length?new Date(items[0].created_at).toLocaleDateString('en-CA',{timeZone:'Asia/Jakarta'}):overview.today;
       items=items.filter(row=>new Date(row.created_at).toLocaleDateString('en-CA',{timeZone:'Asia/Jakarta'})===state.auditDate);
+      const entry=listsCache.get('/admin/audit');
+      if(entry)listsCache.set('/admin/audit?date='+state.auditDate,{until:entry.until,promise:Promise.resolve(items)});
     }
     output=adminPanel(tab,items,state.session.user,state.auditDate);
   }
   if(version!==paintVersion) return;
   {
-    if(version!==paintVersion) return;
     state.items=items||[];
     state.photos=photos||[];
     if(replace||!$('#main',root)||!$('.layout',root)) root.innerHTML=shell(state.session.user,state.session.demo,page);
@@ -222,12 +230,43 @@ async function paint({replace=false,append=false,direction=null}={}) {
     $('#main').innerHTML=output;
     startBackgroundVideo();
     if(direction){window.scrollTo(0,0);$('#main').focus({preventScroll:true});}
-    if(replace || direction) watchSections();
+    if(replace) watchSections();
     else reveals.disconnect();
     if(canLoadMore===false) $('.more-report')?.remove();
     if(page==='absensi') drawAttendance();
+    if(!state.session.user.owner_demo && !navigator.connection?.saveData){
+      if(page==='absensi'&&admin)warm(['/admin/members'],version);
+      if(page==='admin')warm(['/admin/members','/admin/users','/admin/audit'+(state.auditDate?'?date='+state.auditDate:'')],version);
+      if(page==='absensipiket'){
+        const dates=Array.from(root.querySelectorAll('[data-action^="picketDate:"]'),b=>b.dataset.action.split(':')[1]);
+        const start=dates.indexOf(state.picketDate);
+        const others=dates.slice(start+1).concat(dates.slice(0,start));
+        warm(others.map(d=>'/picket-attendance?date='+d),version);
+      }
+    }
   }
 }
+// Limit background reads to two at a time and stop on navigation or sign-out.
+async function warm(paths,version){
+  while(paths.length&&version===paintVersion&&!document.hidden&&!state.session.user?.lock){
+    const results=await Promise.allSettled(paths.splice(0,2).map(path=>api(path)));
+    if(results.some(r=>r.status==='rejected'))return;
+  }
+}
+function prepareNavigation(event){
+  const user=state.session?.user;
+  if(!user||user.lock||user.owner_demo||navigator.connection?.saveData||busy)return;
+  const target=event.target.closest('a[href^="#/"]');
+  if(!target)return;
+  const page=target.hash.slice(2);
+  if(page===state.page||!availablePages(user).some(([key])=>key===page))return;
+  if(page==='piket')warm(['/picket?day=week','/picket-swaps'],paintVersion);
+  if(page==='absensi'&&state.date)warm(['/attendance?roster=true&date='+state.date,'/reports?kind=ekskul&date='+state.date,'/attendance-policy'],paintVersion);
+  if(page==='absensipiket'&&state.picketDate)warm(['/picket-attendance?date='+state.picketDate],paintVersion);
+  if(page==='dokumentasi')warm([reportUrl(page)+(state.galleryDate?'&date='+state.galleryDate:'&latest=true')],paintVersion);
+}
+root.addEventListener('pointerdown',prepareNavigation);
+root.addEventListener('focusin',prepareNavigation);
 function drawAttendance() {
   const filter=$('#attendance-status');
   if(!filter) return;
@@ -634,18 +673,19 @@ document.addEventListener('click',async event=>{
   if(['adminTab','picketDate'].includes(action)){
     if(action==='adminTab'&&state.page!=='admin'){state.tab=value;location.hash='/admin';return;}
     const key=action==='adminTab'?'tab':action;
+    if(String(state[key])===value&&!$('#main')?.hasAttribute('aria-busy'))return;
     const previous=state[key];
     state[key]=value;
     const main=$('#main');
     main.setAttribute('aria-busy','true');
     button.setAttribute('aria-busy','true');
-    button.style.opacity='.6';
+    button.dataset.loading='true';
     const expected=paintVersion+1;
     try{await paint();}
     catch(error){if(expected===paintVersion){state[key]=previous;notice(error.message,true);}}
     finally{
       button.removeAttribute('aria-busy');
-      button.style.opacity='';
+      delete button.dataset.loading;
       if(expected===paintVersion)main.removeAttribute('aria-busy');
     }
     return;
@@ -808,7 +848,8 @@ setInterval(async()=>{
     if(state.page==='admin'&&state.tab==='members'){await refreshMembers();return;}
     if(!['dashboard','beranda','absensi','absensipiket'].includes(state.page))return;
     if(state.page==='beranda'&&!state.session.user.member_id)return;
-    const overview=await api('/overview').catch(error=>{
+    const overview=['absensi','absensipiket'].includes(state.page)
+      ? {today:currentDate()} : await api('/overview').catch(error=>{
       const panel=$('#device-status');
       if(version===paintVersion&&panel){
         panel.dataset.stale='true';
@@ -827,37 +868,39 @@ setInterval(async()=>{
       }
       return;
     }
-    const previous=state.overview;
-    const sessionChanged=JSON.stringify(overview.saturday_scan)!==JSON.stringify(state.overview?.saturday_scan);
-    state.overview=overview;
-    const sessionPanel=$('#saturday-scan');
-    if(sessionPanel&&sessionChanged&&!busy) sessionPanel.outerHTML=saturdayScanPanel(overview.saturday_scan);
-    const rate=overview.summary.members?Math.round(overview.summary.present/overview.summary.members*100):0;
-    for (const [key,value] of Object.entries({present:overview.summary.present,members:overview.summary.members,rate,picket:overview.picket.length,pending:overview.summary.pending,reports:overview.reports.length})) {
-      const element=document.querySelector('[data-kpi="'+key+'"]');
-      if(element && value!==undefined) element.textContent=value;
-    }
-    const panel=$('#device-status');
-    if(panel&&isAdmin()&&(panel.dataset.stale||JSON.stringify(overview.device)!==JSON.stringify(previous?.device))){
-      const history=panel.querySelector('details');
-      const restoreFocus=history?.querySelector('summary')===document.activeElement;
-      const scrollTop=history?.querySelector('ul')?.scrollTop||0;
-      panel.outerHTML=devicePanel(overview.device,Boolean(history?.open));
-      const updated=$('#device-status details');
-      if(updated?.open) updated.querySelector('ul').scrollTop=scrollTop;
-      if(restoreFocus) updated?.querySelector('summary')?.focus({preventScroll:true});
-    }
-    const activity=$('#recent-activity');
-    if(activity) {
-      const insights=await api('/insights');
-      if(activity.isConnected) {
-        if(JSON.stringify(insights.activity)!==JSON.stringify(state.insights?.activity))activity.innerHTML=recentActivity(insights.activity);
-        const chart=$('#attendance-trend');
-        const selected=chart.querySelector('.trend-bar[aria-pressed=true]');
-        const trendChanged=JSON.stringify(insights.trend)!==JSON.stringify(state.insights?.trend);
-        if(trendChanged && !chart.contains(document.activeElement) && selected?.closest('.today-bar')) chart.innerHTML=trendChart(insights.trend,state.period);
-        state.insights=insights;
-        if(JSON.stringify(overview.picket)!==JSON.stringify(previous?.picket))$('#today-roster').innerHTML=roster(overview.picket);
+    if(overview.summary){
+      const previous=state.overview;
+      const sessionChanged=JSON.stringify(overview.saturday_scan)!==JSON.stringify(state.overview?.saturday_scan);
+      state.overview=overview;
+      const sessionPanel=$('#saturday-scan');
+      if(sessionPanel&&sessionChanged&&!busy) sessionPanel.outerHTML=saturdayScanPanel(overview.saturday_scan);
+      const rate=overview.summary.members?Math.round(overview.summary.present/overview.summary.members*100):0;
+      for (const [key,value] of Object.entries({present:overview.summary.present,members:overview.summary.members,rate,picket:overview.picket.length,pending:overview.summary.pending,reports:overview.reports.length})) {
+        const element=document.querySelector('[data-kpi="'+key+'"]');
+        if(element && value!==undefined) element.textContent=value;
+      }
+      const panel=$('#device-status');
+      if(panel&&isAdmin()&&(panel.dataset.stale||JSON.stringify(overview.device)!==JSON.stringify(previous?.device))){
+        const history=panel.querySelector('details');
+        const restoreFocus=history?.querySelector('summary')===document.activeElement;
+        const scrollTop=history?.querySelector('ul')?.scrollTop||0;
+        panel.outerHTML=devicePanel(overview.device,Boolean(history?.open));
+        const updated=$('#device-status details');
+        if(updated?.open) updated.querySelector('ul').scrollTop=scrollTop;
+        if(restoreFocus) updated?.querySelector('summary')?.focus({preventScroll:true});
+      }
+      const activity=$('#recent-activity');
+      if(activity) {
+        const insights=await api('/insights');
+        if(activity.isConnected) {
+          if(JSON.stringify(insights.activity)!==JSON.stringify(state.insights?.activity))activity.innerHTML=recentActivity(insights.activity);
+          const chart=$('#attendance-trend');
+          const selected=chart.querySelector('.trend-bar[aria-pressed=true]');
+          const trendChanged=JSON.stringify(insights.trend)!==JSON.stringify(state.insights?.trend);
+          if(trendChanged && !chart.contains(document.activeElement) && selected?.closest('.today-bar')) chart.innerHTML=trendChart(insights.trend,state.period);
+          state.insights=insights;
+          if(JSON.stringify(overview.picket)!==JSON.stringify(previous?.picket))$('#today-roster').innerHTML=roster(overview.picket);
+        }
       }
     }
     if(state.page==='absensi' && state.date===overview.today) {

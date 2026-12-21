@@ -190,3 +190,5 @@ dialog::backdrop { background:#141518ad }
 #dialog .people input[type=radio] { width:18px; height:18px; min-height:0; padding:0; margin:0; accent-color:#237651; }
 #dialog:has(.people) .dialog-actions { position:sticky; bottom:0; background:white; }
 #dialog:has(.people) button:disabled { opacity:.5; }
+.tabs button[data-loading=true] { box-shadow:inset 0 -3px 0 #237651; background:#e7f5ed; }
+button:active { filter:brightness(.94) }
