@@ -18,9 +18,10 @@ function key(row){
 export function orderedMembers(rows){
   const compare = collator.compare;
   return rows.map(key).sort((a,b)=>
+    a.grade-b.grade ||
     Number(!a.division)-Number(!b.division) ||
-    compare(a.division,b.division) || a.grade-b.grade ||
-    compare(a.section,b.section) || compare(a.name,b.name) ||
+    compare(a.division,b.division) ||
+    compare(a.name,b.name) || compare(a.section,b.section) ||
     compare(a.id,b.id)
   ).map(item=>item.row);
 }
