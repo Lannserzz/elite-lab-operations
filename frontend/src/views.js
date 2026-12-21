@@ -245,12 +245,12 @@ export function memberDirectoryResults(data,user,filters={}){
   ));
   const count=`<p class="member-result-count" role="status">${members.length} dari ${data.length} anggota</p>`;
   if(!members.length)return count+empty(data.length?'Tidak ada anggota yang cocok dengan filter.':'Belum ada anggota.');
-  return count+`<div class="table-wrap panel member-table"><table>
+  return count+`<div class="table-wrap panel directory-table member-table"><table>
     <thead><tr><th>Anggota</th><th>Sumber data</th><th>Slot fingerprint</th><th>Tindakan</th></tr></thead>
     <tbody>${members.map(m=>`<tr>
       <td><strong>${h(m.full_name)}</strong><small>${h(memberStudy(m))}</small></td>
-      <td>${m.source==='register'?'Dari pendaftaran':'Ditambah admin'}<small>${m.username?'Akun login: '+h(m.username):m.picket_username?'Akun piket: '+h(m.picket_username):'Tanpa akun login'}</small></td>
-      <td class="mono">${m.fingerprint_id??'Belum terdaftar'}</td>
+      <td data-label="Sumber data">${m.source==='register'?'Dari pendaftaran':'Ditambah admin'}<small>${m.username?'Akun login: '+h(m.username):m.picket_username?'Akun piket: '+h(m.picket_username):'Tanpa akun login'}</small></td>
+      <td data-label="Slot fingerprint" class="mono">${m.fingerprint_id??'Belum terdaftar'}</td>
       <td>${memberActions(m,user)}</td>
     </tr>`).join('')}</tbody></table></div>`;
 }
@@ -264,5 +264,5 @@ export function adminPanel(tab,data,user,day,memberFilters={grade:'',division:''
   if(tab==='members') return head+section('Daftar Anggota',user.owner_demo?'Anggota demo tersimpan di browser ini. Untuk daftar bersama di HP dan laptop, gunakan akun admin asli.':'Daftar anggota bersama untuk semua perangkat. Perubahan diperbarui otomatis.',btn('Tambah anggota','member','primary','plus'))+
     memberDirectoryFilters(data,memberFilters)+`<div id="member-directory-results">${memberDirectoryResults(data,user,memberFilters)}</div>`;
   return head+section('Daftar akses akun','Periksa identitas pendaftar sebelum mengaktifkan akses.',btn('Aktifkan akun','invite','primary','users'))+
-    `<div class="table-wrap panel"><table><thead><tr><th>Username</th><th>Peran</th><th>Akses</th><th>Tindakan</th></tr></thead><tbody>${data.map(u=>`<tr><td><strong>${h(u.username)}</strong><small>${h([u.full_name||u.name,u.division,u.class_name].filter(Boolean).join(' · '))}</small></td><td>${badge(u.username===user.username&&user.super_admin?'Super Admin':u.role==='admin'?'Admin':u.is_member?'Anggota':'Pengunjung')}</td><td>${({pending:'Menunggu persetujuan',active:u.signed_in?'Aktif':'Diundang',inactive:'Nonaktif',disabled:'Diblokir'})[u.status||(u.is_active?'active':'inactive')]}</td><td>${user.super_admin&&u.id!==user.id&&u.status==='active'?btn(u.role==='admin'?'Cabut peran admin':'Jadikan admin','changeRole:'+u.id,'outline'):''} ${u.role==='viewer'||u.id===user.id?btn('Kode pemulihan','recovery:'+u.id,'outline'):''} ${u.is_active&&u.id!==user.id&&u.role!=='admin'?btn('Cabut akses','revoke:'+u.id,'outline'):(!u.is_active&&u.signed_in?btn(u.status==='pending'?'Setujui':'Aktifkan','approve:'+u.id,'primary'):'—')}</td></tr>`).join('')}</tbody></table></div>`;
+    `<div class="table-wrap panel directory-table"><table><thead><tr><th>Username</th><th>Peran</th><th>Akses</th><th>Tindakan</th></tr></thead><tbody>${data.map(u=>`<tr><td><strong>${h(u.username)}</strong><small>${h([u.full_name||u.name,u.division,u.class_name].filter(Boolean).join(' · '))}</small></td><td data-label="Peran">${badge(u.username===user.username&&user.super_admin?'Super Admin':u.role==='admin'?'Admin':u.is_member?'Anggota':'Pengunjung')}</td><td data-label="Akses">${({pending:'Menunggu persetujuan',active:u.signed_in?'Aktif':'Diundang',inactive:'Nonaktif',disabled:'Diblokir'})[u.status||(u.is_active?'active':'inactive')]}</td><td>${user.super_admin&&u.id!==user.id&&u.status==='active'?btn(u.role==='admin'?'Cabut peran admin':'Jadikan admin','changeRole:'+u.id,'outline'):''} ${u.role==='viewer'||u.id===user.id?btn('Kode pemulihan','recovery:'+u.id,'outline'):''} ${u.is_active&&u.id!==user.id&&u.role!=='admin'?btn('Cabut akses','revoke:'+u.id,'outline'):(!u.is_active&&u.signed_in?btn(u.status==='pending'?'Setujui':'Aktifkan','approve:'+u.id,'primary'):'—')}</td></tr>`).join('')}</tbody></table></div>`;
 }

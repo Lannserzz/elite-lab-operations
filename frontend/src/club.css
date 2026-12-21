@@ -403,3 +403,49 @@ td small {white-space:normal}
 .member-actions .btn:hover { transform: none; }
 
 .member-actions .member-account-action { min-width: 8.5rem; }
+
+/* Size capture controls against the dialog, including their live photo counts. */
+.attendance-camera-groups {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+}
+.attendance-camera-groups [data-camera-capture] {
+  width: 100%;
+  white-space: normal;
+  min-height: 44px;
+}
+.attendance-camera [data-camera-status] { margin-block: .6rem; }
+.attendance-camera [data-camera-photos]:empty { display: none; }
+
+@media screen and (max-width: 700px) {
+  #dialog .dialog-content { grid-template-columns: minmax(0, 1fr); }
+  #dialog .dialog-content > *, #dialog fieldset { min-width: 0; }
+  #dialog .dialog-actions { flex-wrap: wrap; gap: 8px; }
+  #dialog .btn { max-width: 100%; white-space: normal; min-height: 44px; }
+  #dialog input, #dialog select, #dialog textarea { max-width: 100%; font-size: 16px; }
+
+  .section-head, .roster li { flex-wrap: wrap; }
+  .section-head .page-actions { width: auto; max-width: 100%; }
+  .page-actions .btn, .admin-tabs button { min-height: 44px; }
+  .roster strong, .activity-list strong { overflow-wrap: anywhere; }
+  .member-filters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .member-filters select { min-height: 44px; }
+
+  .directory-table { padding: 0; background: transparent; border: 0; box-shadow: none; }
+  .directory-table table, .directory-table tbody { display: block; }
+  .directory-table thead { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+  .directory-table tr {
+    display: grid; gap: 8px; padding: 12px;
+    background: var(--white); border: 1px solid var(--line); border-radius: 10px;
+  }
+  .directory-table tr + tr { margin-top: 8px; }
+  .directory-table td { padding: 0; border: 0; min-width: 0; white-space: normal; overflow-wrap: anywhere; }
+  .directory-table td[data-label]::before {
+    content: attr(data-label); margin-right: .65rem;
+    font: 600 .78rem var(--font-sans); color: var(--muted);
+  }
+  .directory-table td:last-child, .directory-table .member-actions {
+    display: flex; flex-wrap: wrap; gap: 8px; min-width: 0;
+  }
+  .directory-table td:last-child { padding-top: 8px; border-top: 1px solid var(--line); }
+  .directory-table .btn { min-height: 44px; max-width: 100%; white-space: normal; }
+}
