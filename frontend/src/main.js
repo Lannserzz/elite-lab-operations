@@ -1,3 +1,4 @@
+import {orderedMembers,orderResponse} from './member-order.js';
 import { runSerialEnrollment } from './serial-enrollment.js';
 import { attendanceCameraMarkup,bindAttendanceCamera } from './attendance-camera.js';
 import { api as request,compress } from './api.js';
@@ -18,6 +19,10 @@ reduced.addEventListener('change',applyMotion);
 const state={day:0,date:'',statusFilter:'',attendanceSearch:'',period:7,insights:null,tab:'queue',page:'',items:[],photos:[],overview:null,session:null};
 let busy=false,selectedForm,noticeTimer,paintVersion=0;
 async function api(path,method='GET',body){
+  const result=await loadData(path,method,body);
+  return method==='GET'?orderResponse(path,result):result;
+}
+async function loadData(path,method,body){
   const user=state.session?.user;
   if(user?.owner_demo && /^\/admin\/members(?:\/|$)/.test(path)){
     if(user.role!=='admin')throw Error('Khusus Admin demo.');
@@ -237,7 +242,7 @@ function openCommand() {
 }
 const field=(label,control)=>'<label>'+label+control+'</label>';
 const option=(value,label,selected=false)=>'<option value="'+h(value)+'" '+(selected?'selected':'')+'>'+h(label)+'</option>';
-const memberSelect=(members,id)=>'<select name="member_id" required><option value="">Pilih anggota</option>'+members.filter(x=>x.is_active).map(m=>option(m.id,m.full_name+' · '+m.class_name,m.id===id)).join('')+'</select>';
+const memberSelect=(members,id)=>'<select name="member_id" required><option value="">Pilih anggota</option>'+members.filter(x=>x.is_active).map(m=>option(m.id,[m.full_name,m.division,m.class_name].filter(Boolean).join(' · '),m.id===id)).join('')+'</select>';
 const currentDate=()=>state.overview.today;
 function persist(path,method,makeBody) {
   return async values=>api(path,method,makeBody(values));
@@ -383,10 +388,10 @@ async function openAction(action,value) {
     persist('/admin/members/'+item.id+'/picket-account','PUT',x=>({username:x.username})));
   if(action==='swap-request'){
     const lists=await Promise.all([1,2,3,4,5].map(day=>api('/picket?day='+day)));
-    const members=[...new Map(lists.flat().map(m=>[m.member_id,m])).values()];
+    const members=orderedMembers([...new Map(lists.flat().map(m=>[m.member_id,m])).values()]);
     const dateInput=name=>'<input required type="date" min="'+h(currentDate())+'" name="'+name+'">';
     showDialog('Ajukan pertukaran piket',field('Tanggal jadwalmu',dateInput('own_date'))+
-      field('Teman yang bertukar','<select name="partner" required><option value="">Pilih petugas</option>'+members.map(m=>option(m.member_id,m.full_name+' · '+memberStudy(m))).join('')+'</select>')+
+      field('Teman yang bertukar','<select name="partner" required><option value="">Pilih petugas</option>'+members.map(m=>option(m.member_id,[m.full_name,m.division,m.class_name].filter(Boolean).join(' · '))).join('')+'</select>')+
       field('Tanggal jadwal teman',dateInput('partner_date')),persist('/picket-swaps','POST',x=>({...x,partner:Number(x.partner)})),'Kirim permintaan');
   }
   if(['swap-approve','swap-reject','review-approve','review-reject'].includes(action)){

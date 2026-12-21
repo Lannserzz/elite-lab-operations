@@ -237,7 +237,7 @@ export function registerRoutes(app,db,cfg) {
     if(weekday(day)<1||weekday(day)>5)throw fail(400,'Pilih hari kerja.');
     const roster=await picketRoster(db,day);
     const photos=await rows(db,reportQuery+" WHERE kind='piket' AND date=$1 AND ($2 OR submitted_by_username=$3) ORDER BY id DESC",day,req.user.role==='admin',req.user.username);
-    const adjustments=await rows(db,`SELECT a.id,a.swap_id,a.from_date::text,a.to_date::text,m.full_name
+    const adjustments=await rows(db,`SELECT a.id,a.swap_id,a.from_date::text,a.to_date::text,m.full_name,m.division,m.class_name
       FROM picket_adjustments a JOIN members m ON m.id=a.member_id
       WHERE a.from_date=$1 OR a.to_date=$1 ORDER BY lower(m.full_name),a.id`,day);
     const member=await dutyMember(db,req.user);
@@ -421,7 +421,15 @@ export function registerRoutes(app,db,cfg) {
     if(!target) throw fail(403,'Pemulihan akun ini tidak tersedia.');
     res.json({recovery});
   });
-  app.get('/api/admin/users',admin,async(req,res)=>res.json(await rows(db,"SELECT id,username,name,role,status,is_active,EXISTS(SELECT 1 FROM members m LEFT JOIN picket_accounts p ON p.member_id=m.id WHERE m.is_active AND (m.user_id=users.id OR p.user_id=users.id)) AS is_member,(password_hash IS NOT NULL) AS signed_in FROM users WHERE NOT owner_demo ORDER BY (status='pending') DESC,(status='active') DESC,username")));
+  app.get('/api/admin/users',admin,async(req,res)=>res.json(await rows(db,`SELECT u.id,u.username,u.name,u.role,u.status,u.is_active,
+      profile.full_name,profile.class_name,profile.division,profile.id IS NOT NULL AS is_member,
+      u.password_hash IS NOT NULL AS signed_in
+    FROM users u LEFT JOIN LATERAL (
+      SELECT m.id,m.full_name,m.class_name,m.division FROM members m
+      LEFT JOIN picket_accounts p ON p.member_id=m.id
+      WHERE m.is_active AND (m.user_id=u.id OR p.user_id=u.id)
+      ORDER BY (p.user_id=u.id) DESC NULLS LAST,m.id LIMIT 1
+    ) profile ON true WHERE NOT u.owner_demo ORDER BY u.username`)));
   app.post('/api/admin/users',admin,async(req,res)=>{
     const item=z.object({username:usernameField,role}).parse(req.body);
     if(item.role==='admin'&&!req.user.super_admin)throw fail(403,'Khusus super admin.');
